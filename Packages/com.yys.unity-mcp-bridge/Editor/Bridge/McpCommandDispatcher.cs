@@ -43,7 +43,15 @@ namespace UnityMcp.Bridge
                 { "asset.delete", AssetCommands.Delete },
                 { "prefab.create", PrefabCommands.Create },
                 { "prefab.instantiate", PrefabCommands.Instantiate },
-                { "prefab.apply", PrefabCommands.Apply }
+                { "prefab.apply", PrefabCommands.Apply },
+                { "console.getLogs", ConsoleCommands.GetLogs },
+                { "console.clear", ConsoleCommands.Clear },
+                { "viewport.screenshot", ViewportCommands.Screenshot },
+                { "editor.playMode", EditorModeCommands.PlayMode },
+                { "ui.create", UiCommands.Create },
+                { "physics.bounds", PhysicsCommands.GetBounds },
+                { "physics.raycast", PhysicsCommands.Raycast },
+                { "material.setProperty", MaterialCommands.SetProperty }
             };
 
         public static McpCommandResponse Execute(McpCommandRequest request)

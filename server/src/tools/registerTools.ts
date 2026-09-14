@@ -9,11 +9,16 @@ import {
   componentPropertyGetSchema,
   componentPropertySetSchema,
   componentSchema,
+  consoleGetLogsSchema,
+  editorPlayModeSchema,
   emptySchema,
   gameObjectCreateSchema,
   gameObjectRenameSchema,
   hierarchyListSchema,
+  materialSetPropertySchema,
   pathSchema,
+  physicsBoundsSchema,
+  physicsRaycastSchema,
   prefabCreateSchema,
   prefabInstantiateSchema,
   sceneNewSchema,
@@ -21,6 +26,8 @@ import {
   scriptAttachSchema,
   scriptCreateSchema,
   transformSetSchema,
+  uiCreateSchema,
+  viewportScreenshotSchema,
 } from "./schemas.js";
 
 type ToolSchema = Parameters<McpServer["tool"]>[2];
@@ -62,6 +69,14 @@ export function registerTools(server: McpServer, bridge: UnityBridgeClient): voi
   register(server, bridge, "unity_prefab_create", "Create a prefab asset from a scene GameObject.", prefabCreateSchema, async args => bridge.command("prefab.create", args));
   register(server, bridge, "unity_prefab_instantiate", "Instantiate a prefab asset into the active scene.", prefabInstantiateSchema, async args => bridge.command("prefab.instantiate", args));
   register(server, bridge, "unity_prefab_apply", "Apply a prefab instance back to its prefab asset.", pathSchema, async args => bridge.command("prefab.apply", args));
+  register(server, bridge, "unity_console_get_logs", "Get recent console logs from Unity Editor.", consoleGetLogsSchema, async args => bridge.command("console.getLogs", args));
+  register(server, bridge, "unity_console_clear", "Clear Unity Editor console logs.", emptySchema, async () => bridge.command("console.clear"));
+  register(server, bridge, "unity_viewport_screenshot", "Capture a screenshot from SceneView or Camera.", viewportScreenshotSchema, async args => bridge.command("viewport.screenshot", args));
+  register(server, bridge, "unity_editor_play_mode", "Control Unity Editor play mode (play, stop, pause, unpause, step, getState).", editorPlayModeSchema, async args => bridge.command("editor.playMode", args));
+  register(server, bridge, "unity_ui_create", "Create standard UI elements (Canvas, Button, Text, Image, Panel).", uiCreateSchema, async args => bridge.command("ui.create", args));
+  register(server, bridge, "unity_bounds_get", "Get composite world-space bounds of a GameObject.", physicsBoundsSchema, async args => bridge.command("physics.bounds", args));
+  register(server, bridge, "unity_raycast", "Cast a physics ray in the scene.", physicsRaycastSchema, async args => bridge.command("physics.raycast", args));
+  register(server, bridge, "unity_material_set_property", "Set properties on a Material asset or GameObject renderer.", materialSetPropertySchema, async args => bridge.command("material.setProperty", args));
 }
 
 function register(

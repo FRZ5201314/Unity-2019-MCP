@@ -7,7 +7,7 @@
 MCP 客户端推荐通过 `npx` 启动：
 
 ```bash
-npx -y @luoluo123/unity-mcp-server@0.6.2
+npx -y @luoluo123/unity-mcp-server@0.7.0
 ```
 
 默认会自动探测本机 `127.0.0.1:8765-8775` 范围内的 Unity Bridge。
@@ -22,7 +22,7 @@ npx -y @luoluo123/unity-mcp-server@0.6.2
   "command": "npx",
   "args": [
     "-y",
-    "@luoluo123/unity-mcp-server@0.6.2"
+    "@luoluo123/unity-mcp-server@0.7.0"
   ],
   "env": {
     "UNITY_MCP_AUTO_DETECT": "true",

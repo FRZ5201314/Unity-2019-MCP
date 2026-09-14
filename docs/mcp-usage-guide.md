@@ -4,8 +4,8 @@
 
 当前版本：
 
-- Unity 本地 UPM 包：`com.yys.unity-mcp-bridge@0.6.2`
-- MCP Server：`@luoluo123/unity-mcp-server@0.6.2`
+- Unity 本地 UPM 包：`com.yys.unity-mcp-bridge@0.7.0`
+- MCP Server：`@luoluo123/unity-mcp-server@0.7.0`
 - Unity 最低兼容版本：Unity 2019.4 LTS
 
 ## 架构说明
@@ -43,13 +43,13 @@ http://127.0.0.1:8765
 4. 输入 Gitee 地址：
 
 ```text
-https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.6.2
+https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
 ```
 
 也可以使用 GitHub 地址：
 
 ```text
-https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.6.2
+https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
 ```
 
 导入后，Bridge 会在 Unity Editor 加载时自动启动。
@@ -72,7 +72,7 @@ Library/UnityMcp/bridge.log
 MCP Server 独立发布为 npm 包，MCP 客户端推荐通过 `npx` 启动：
 
 ```bash
-npx -y @luoluo123/unity-mcp-server@0.6.2
+npx -y @luoluo123/unity-mcp-server@0.7.0
 ```
 
 本地开发本仓库时，可进入 `server/` 目录构建：
@@ -95,7 +95,7 @@ npm run build
 在 MCP 客户端中添加 stdio server，启动命令使用：
 
 ```bash
-npx -y @luoluo123/unity-mcp-server@0.6.2
+npx -y @luoluo123/unity-mcp-server@0.7.0
 ```
 
 如果客户端配置需要拆分 `command` 和 `args`，可使用：
@@ -105,7 +105,7 @@ npx -y @luoluo123/unity-mcp-server@0.6.2
   "command": "npx",
   "args": [
     "-y",
-    "@luoluo123/unity-mcp-server@0.6.2"
+    "@luoluo123/unity-mcp-server@0.7.0"
   ]
 }
 ```
@@ -125,7 +125,7 @@ npx -y @luoluo123/unity-mcp-server@0.6.2
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.6.2"
+        "@luoluo123/unity-mcp-server@0.7.0"
       ],
       "env": {
         "UNITY_MCP_AUTO_DETECT": "true",
@@ -147,7 +147,7 @@ npx -y @luoluo123/unity-mcp-server@0.6.2
   "command": "npx",
   "args": [
     "-y",
-    "@luoluo123/unity-mcp-server@0.6.2"
+    "@luoluo123/unity-mcp-server@0.7.0"
   ],
   "env": {
     "UNITY_MCP_AUTO_DETECT": "true",
@@ -177,7 +177,7 @@ npx -y @luoluo123/unity-mcp-server@0.6.2
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.6.2"
+        "@luoluo123/unity-mcp-server@0.7.0"
       ],
       "env": {
         "UNITY_MCP_BRIDGE_URL": "http://127.0.0.1:8765",
@@ -248,7 +248,7 @@ Bridge `/health` 现在会返回 `projectPath`、`productName`、`instanceId` �
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.6.2"
+        "@luoluo123/unity-mcp-server@0.7.0"
       ],
       "env": {
         "UNITY_MCP_PROJECT_NAME": "ClientA"
@@ -258,7 +258,7 @@ Bridge `/health` 现在会返回 `projectPath`、`productName`、`instanceId` �
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.6.2"
+        "@luoluo123/unity-mcp-server@0.7.0"
       ],
       "env": {
         "UNITY_MCP_PROJECT_PATH": "F:\\Projects\\ClientB"
@@ -277,7 +277,7 @@ Bridge `/health` 现在会返回 `projectPath`、`productName`、`instanceId` �
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.6.2"
+        "@luoluo123/unity-mcp-server@0.7.0"
       ],
       "env": {
         "UNITY_MCP_AUTO_DETECT": "true",

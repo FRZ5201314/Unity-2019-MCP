@@ -12,6 +12,13 @@ export const vector3Schema = z.object({
   z: z.number(),
 });
 
+export const colorSchema = z.object({
+  r: z.number(),
+  g: z.number(),
+  b: z.number(),
+  a: z.number().optional(),
+});
+
 export const hierarchyListSchema = {
   rootPath: z.string().optional(),
   recursive: z.boolean().optional(),
@@ -20,6 +27,7 @@ export const hierarchyListSchema = {
 export const gameObjectCreateSchema = {
   name: z.string().optional(),
   parentPath: z.string().optional(),
+  primitiveType: z.enum(["Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Quad"]).optional(),
 };
 
 export const gameObjectRenameSchema = {
@@ -117,4 +125,49 @@ export const bridgeSelectSchema = {
   projectPath: z.string().min(1).optional(),
   projectName: z.string().min(1).optional(),
   instanceId: z.string().min(1).optional(),
+};
+
+export const consoleGetLogsSchema = {
+  types: z.array(z.string()).optional(),
+  count: z.number().int().positive().optional(),
+  clearAfterRead: z.boolean().optional(),
+};
+
+export const viewportScreenshotSchema = {
+  target: z.enum(["SceneView", "GameView", "MainCamera"]).optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  includeBase64: z.boolean().optional(),
+};
+
+export const editorPlayModeSchema = {
+  action: z.enum(["play", "stop", "pause", "unpause", "step", "getState"]),
+};
+
+export const uiCreateSchema = {
+  type: z.enum(["Canvas", "Button", "Text", "Image", "Panel"]),
+  name: z.string().optional(),
+  parentPath: z.string().optional(),
+  text: z.string().optional(),
+};
+
+export const physicsBoundsSchema = {
+  path: z.string().min(1),
+};
+
+export const physicsRaycastSchema = {
+  origin: vector3Schema,
+  direction: vector3Schema,
+  maxDistance: z.number().positive().optional(),
+};
+
+export const materialSetPropertySchema = {
+  assetPath: z.string().optional(),
+  path: z.string().optional(),
+  materialIndex: z.number().int().nonnegative().optional(),
+  color: colorSchema.optional(),
+  colorProperty: z.string().optional(),
+  floatProperties: z.record(z.number()).optional(),
+  textureAssetPath: z.string().optional(),
+  textureProperty: z.string().optional(),
 };

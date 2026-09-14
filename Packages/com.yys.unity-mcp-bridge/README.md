@@ -12,13 +12,13 @@
 4. 输入 Gitee 地址：
 
 ```text
-https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.6.2
+https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
 ```
 
 也可以使用 GitHub 地址：
 
 ```text
-https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.6.2
+https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
 ```
 
 导入后，Bridge 会在 Editor 加载后自动启动，默认监听：
@@ -59,6 +59,13 @@ http://127.0.0.1:8765
 - `script.create` 会在写入脚本后强制导入资源并请求脚本编译。
 - `script.attach` 会等待目标脚本组件类型可解析后再尝试挂载，可通过 `compileTimeoutMs` 设置等待超时。
 - Scene 工具支持新建、打开、保存为指定路径和查询 dirty 状态。
+- GameObject 工具支持创建空对象及原生 Primitive 几何体（Cube、Sphere、Capsule、Cylinder、Plane、Quad），支持重命名与层级查找。
+- Console 工具（`console.getLogs`, `console.clear`）自动捕获 Editor 日志并维持环形缓冲区，支持按日志级别过滤。
+- Viewport 工具（`viewport.screenshot`）支持将 SceneView 或相机渲染视图导出为 PNG 截图。
+- EditorMode 工具（`editor.playMode`）支持控制播放、停止、暂停与逐帧单步执行。
+- UI 工具（`ui.create`）支持创建 Canvas、Button、Text、Image、Panel，并自动优先适配 TextMeshPro 与 EventSystem。
+- Physics 工具支持复合全局包围盒计算（`physics.bounds`）与射线检测（`physics.raycast`）。
+- Material 工具（`material.setProperty`）支持直接对材质修改颜色、贴图与 Shader 数值。
 - Prefab 工具支持从场景对象创建 prefab、实例化 prefab、应用 prefab 实例改动。
 - Asset 工具支持查找、加载元数据、创建文件夹和删除 `Assets/` 下资源。
 - Inspector 属性工具支持基础 `SerializedProperty` 类型读写。

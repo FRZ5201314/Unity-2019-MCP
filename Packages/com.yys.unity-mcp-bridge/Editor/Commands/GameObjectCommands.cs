@@ -10,9 +10,24 @@ namespace UnityMcp.Commands
     {
         public static object Create(Dictionary<string, object> parameters)
         {
-            var name = ParamUtil.Get(parameters, "name", "GameObject");
+            var name = ParamUtil.Get<string>(parameters, "name", null);
             var parentPath = ParamUtil.Get<string>(parameters, "parentPath", null);
-            var go = new GameObject(name);
+            var primitiveTypeStr = ParamUtil.Get<string>(parameters, "primitiveType", null);
+
+            GameObject go;
+            if (!string.IsNullOrEmpty(primitiveTypeStr) && System.Enum.TryParse<PrimitiveType>(primitiveTypeStr, true, out var primType))
+            {
+                go = GameObject.CreatePrimitive(primType);
+                if (!string.IsNullOrEmpty(name))
+                {
+                    go.name = name;
+                }
+            }
+            else
+            {
+                go = new GameObject(string.IsNullOrEmpty(name) ? "GameObject" : name);
+            }
+
             Undo.RegisterCreatedObjectUndo(go, "MCP Create GameObject");
 
             if (!string.IsNullOrEmpty(parentPath))
