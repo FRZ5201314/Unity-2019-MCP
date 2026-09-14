@@ -4,7 +4,7 @@
 
 当前版本：
 
-- Unity 本地 UPM 包：`com.yys.unity-mcp-bridge@0.7.0`
+- Unity 本地 UPM 包：`com.yys.unity-mcp-bridge@0.7.1`
 - MCP Server：`@luoluo123/unity-mcp-server@0.7.0`
 - Unity 最低兼容版本：Unity 2019.4 LTS
 
@@ -43,13 +43,13 @@ http://127.0.0.1:8765
 4. 输入 Gitee 地址：
 
 ```text
-https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
+https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
 ```
 
 也可以使用 GitHub 地址：
 
 ```text
-https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
+https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
 ```
 
 导入后，Bridge 会在 Unity Editor 加载时自动启动。

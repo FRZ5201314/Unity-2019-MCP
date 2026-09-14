@@ -23,7 +23,7 @@
 
 | 模块 | 包名 / 版本 |
 | --- | --- |
-| Unity Bridge | `com.yys.unity-mcp-bridge@0.7.0` |
+| Unity Bridge | `com.yys.unity-mcp-bridge@0.7.1` |
 | MCP Server | `@luoluo123/unity-mcp-server@0.7.0` |
 | Unity | `2019.4 LTS+` |
 | Node.js | `18+` |
@@ -41,11 +41,11 @@ Window > Package Manager > + > Add package from git URL...
 输入任一地址：
 
 ```text
-https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
+https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
 ```
 
 ```text
-https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.0
+https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
 ```
 
 导入后可在 Unity 菜单打开：
