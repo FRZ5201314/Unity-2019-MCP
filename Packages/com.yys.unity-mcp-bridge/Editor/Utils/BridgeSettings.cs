@@ -7,6 +7,13 @@ namespace UnityMcp.Utils
         private const string AllowDeleteKey = "UnityMcp.AllowDelete";
         private const string AllowScriptWriteKey = "UnityMcp.AllowScriptWrite";
         private const string AllowAssetDeleteKey = "UnityMcp.AllowAssetDelete";
+        private const string MaxScreenshotsKey = "UnityMcp.MaxScreenshots";
+
+        public static int MaxScreenshots
+        {
+            get { return EditorPrefs.GetInt(MaxScreenshotsKey, 20); }
+            set { EditorPrefs.SetInt(MaxScreenshotsKey, UnityEngine.Mathf.Max(0, value)); }
+        }
 
         public static bool AllowSceneDelete
         {
@@ -40,6 +47,7 @@ namespace UnityMcp.Utils
                 allowDelete = AllowSceneDelete,
                 allowScriptWrite = AllowScriptWrite,
                 allowAssetDelete = AllowAssetDelete,
+                maxScreenshots = MaxScreenshots,
                 logPath = BridgeLogger.LogPath
             };
         }

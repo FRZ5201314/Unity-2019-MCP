@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
@@ -70,15 +70,13 @@ namespace UnityMcp.Commands
                 }
             }
 
-            var outDir = Path.Combine(Directory.GetCurrentDirectory(), "Library", "UnityMcp", "Screenshots");
-            if (!Directory.Exists(outDir))
-            {
-                Directory.CreateDirectory(outDir);
-            }
-
+            var outDir = ScreenshotDirectory;
             var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmssfff");
             var filePath = Path.Combine(outDir, $"screenshot_{timestamp}.png");
             File.WriteAllBytes(filePath, pngBytes);
+
+            // Auto cleanup old screenshots according to BridgeSettings.MaxScreenshots
+            CleanupOldScreenshots(BridgeSettings.MaxScreenshots);
 
             return new
             {
@@ -88,6 +86,80 @@ namespace UnityMcp.Commands
                 cameraName = cam.name,
                 base64 = includeBase64 ? Convert.ToBase64String(pngBytes) : null
             };
+        }
+
+        public static string ScreenshotDirectory
+        {
+            get
+            {
+                var dir = Path.Combine(Directory.GetCurrentDirectory(), "Library", "UnityMcp", "Screenshots");
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+                return dir;
+            }
+        }
+
+        public static void CleanupOldScreenshots(int maxCount)
+        {
+            if (maxCount <= 0) return;
+
+            try
+            {
+                var dir = ScreenshotDirectory;
+                var dirInfo = new DirectoryInfo(dir);
+                var files = dirInfo.GetFiles("screenshot_*.png");
+                if (files.Length > maxCount)
+                {
+                    Array.Sort(files, (a, b) => a.CreationTimeUtc.CompareTo(b.CreationTimeUtc));
+                    var deleteCount = files.Length - maxCount;
+                    for (int i = 0; i < deleteCount; i++)
+                    {
+                        try
+                        {
+                            files[i].Delete();
+                        }
+                        catch
+                        {
+                            // Ignore individual file deletion issues
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                BridgeLogger.Warning("Failed to cleanup old screenshots: " + ex.Message);
+            }
+        }
+
+        public static int ClearScreenshots()
+        {
+            try
+            {
+                var dir = ScreenshotDirectory;
+                var dirInfo = new DirectoryInfo(dir);
+                var files = dirInfo.GetFiles("screenshot_*.png");
+                int count = 0;
+                foreach (var file in files)
+                {
+                    try
+                    {
+                        file.Delete();
+                        count++;
+                    }
+                    catch
+                    {
+                        // Ignore
+                    }
+                }
+                return count;
+            }
+            catch (Exception ex)
+            {
+                BridgeLogger.Warning("Failed to clear screenshots: " + ex.Message);
+                return 0;
+            }
         }
     }
 }

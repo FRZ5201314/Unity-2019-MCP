@@ -94,6 +94,8 @@ namespace UnityMcp.UI
             EditorGUILayout.Space();
             DrawPermissionsSection();
             EditorGUILayout.Space();
+            DrawScreenshotSection();
+            EditorGUILayout.Space();
             DrawLogSection();
             EditorGUILayout.Space();
             DrawFooter();
@@ -163,6 +165,47 @@ namespace UnityMcp.UI
             {
                 BridgeSettings.AllowAssetDelete = assetDelete;
                 BridgeLogger.Info("allowAssetDelete set to " + assetDelete);
+            }
+        }
+
+        private void DrawScreenshotSection()
+        {
+            EditorGUILayout.LabelField("截图管理 (Screenshot Settings)", EditorStyles.boldLabel);
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField("最大保留截图数量 (0为不限)", GUILayout.Width(190));
+                var maxScreenshots = EditorGUILayout.IntField(BridgeSettings.MaxScreenshots, GUILayout.Width(60));
+                if (maxScreenshots < 0) maxScreenshots = 0;
+                if (maxScreenshots != BridgeSettings.MaxScreenshots)
+                {
+                    BridgeSettings.MaxScreenshots = maxScreenshots;
+                    BridgeLogger.Info("maxScreenshots set to " + maxScreenshots);
+                }
+
+                GUILayout.FlexibleSpace();
+
+                if (GUILayout.Button("打开截图目录", EditorStyles.miniButtonLeft, GUILayout.Width(90)))
+                {
+                    var dir = Commands.ViewportCommands.ScreenshotDirectory;
+                    if (Directory.Exists(dir))
+                    {
+                        EditorUtility.RevealInFinder(dir);
+                    }
+                    else
+                    {
+                        EditorUtility.DisplayDialog("提示", "当前尚未生成任何截图目录。", "确定");
+                    }
+                }
+
+                if (GUILayout.Button("清空截图", EditorStyles.miniButtonRight, GUILayout.Width(70)))
+                {
+                    if (EditorUtility.DisplayDialog("确认清空", "是否确定清空所有已保存的 MCP 截图？", "确定", "取消"))
+                    {
+                        var cleared = Commands.ViewportCommands.ClearScreenshots();
+                        BridgeLogger.Info($"已清空 {cleared} 张截图");
+                    }
+                }
             }
         }
 

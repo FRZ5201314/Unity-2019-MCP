@@ -1,6 +1,21 @@
 # 更新日志
 
-## 0.6.2
+## 0.7.1
+
+- 视口截图自动轮换与空间清理：在 `Tools > Unity MCP` 窗口中新增“截图管理 (Screenshot Settings)”配置面板。
+- 支持自定义最大截图保留数量（默认 20 张，设置为 0 表示不限制），超过限制时自动按生成时间删除旧截图。
+- 新增“打开截图目录”和“清空截图”快捷操作按钮。
+
+## 0.7.0
+
+- 新增控制台日志获取与清理 (`console.getLogs`, `console.clear`)。
+- 新增视口多目标截图 (`viewport.screenshot`)。
+- 新增编辑器运行态控制 (`editorMode.control`)。
+- 新增 UGUI / TextMeshPro 原型一键创建 (`ui.create`)。
+- 新增空间复合包围盒获取与物理射线检测 (`bounds.get`, `physics.raycast`)。
+- 新增材质属性直接修改 (`material.setProperty`)。
+- `gameObject.create` 原生支持基础几何体类型创建（`primitiveType`）。
+
 
 - MCP Server npm 包改为 `@luoluo123/unity-mcp-server`，匹配当前 npm 发布账号。
 - 文档中的 UPM Git 安装版本更新为 `v0.6.2`。
