@@ -18,6 +18,7 @@ namespace UnityMcp.Utils
                 name = go.name,
                 path = GameObjectPathUtil.GetPath(go),
                 activeSelf = go.activeSelf,
+                activeInHierarchy = go.activeInHierarchy,
                 tag = go.tag,
                 layerName = LayerMask.LayerToName(go.layer),
                 childCount = go.transform.childCount

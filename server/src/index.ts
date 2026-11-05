@@ -7,6 +7,7 @@ import { loadConfig } from "./config.js";
 import { BridgeRegistry } from "./unity/BridgeRegistry.js";
 import { UnityBridgeClient } from "./unity/UnityBridgeClient.js";
 import { registerTools } from "./tools/registerTools.js";
+import { readServerVersion } from "./version.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -20,13 +21,12 @@ async function main(): Promise<void> {
     bridgeUrlExplicit: config.bridgeUrlExplicit,
     projectPath: config.projectPath,
     projectName: config.projectName,
-    cwd,
     cwdProjectPath,
   });
   const bridge = new UnityBridgeClient(registry, config.timeoutMs);
   const server = new McpServer({
     name: "unity-mcp",
-    version: "0.6.2",
+    version: readServerVersion(),
   });
 
   registerTools(server, bridge);

@@ -9,6 +9,7 @@ namespace UnityMcp.Utils
     {
         public static readonly string LogPath = Path.Combine("Library", "UnityMcp", "bridge.log");
         private static readonly object LockObject = new object();
+        private static readonly int ProcessId = ResolveProcessId();
 
         public struct Entry
         {
@@ -114,12 +115,27 @@ namespace UnityMcp.Utils
                         Directory.CreateDirectory(directory);
                     }
 
-                    File.AppendAllText(LogPath, entry.timeUtc.ToString("o") + " [" + level + "] " + entry.message + "\n");
+                    File.AppendAllText(LogPath, entry.timeUtc.ToString("o") + " [pid " + ProcessId + "] [" + level + "] " + entry.message + "\n");
                 }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning("Unity MCP failed to write log: " + ex.Message);
+            }
+        }
+
+        private static int ResolveProcessId()
+        {
+            try
+            {
+                using (var process = System.Diagnostics.Process.GetCurrentProcess())
+                {
+                    return process.Id;
+                }
+            }
+            catch
+            {
+                return 0;
             }
         }
     }

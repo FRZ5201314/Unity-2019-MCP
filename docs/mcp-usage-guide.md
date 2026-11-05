@@ -1,11 +1,13 @@
 # Unity MCP 使用说明
 
+> 英文 README：[README.md](../README.md) ｜ 中文 README：[README.zh-CN.md](../README.zh-CN.md)
+
 本文档说明当前 `unity-editor-mcp` 的安装、配置、工具调用方式和常见排查方法。
 
 当前版本：
 
-- Unity 本地 UPM 包：`com.yys.unity-mcp-bridge@0.7.1`
-- MCP Server：`@luoluo123/unity-mcp-server@0.7.0`
+- Unity 本地 UPM 包：`com.yys.unity-mcp-bridge@0.8.0`
+- MCP Server：`@luoluo123/unity-mcp-server@0.8.0`
 - Unity 最低兼容版本：Unity 2019.4 LTS
 
 ## 架构说明
@@ -40,25 +42,25 @@ http://127.0.0.1:8765
 1. 打开 `Window > Package Manager`。
 2. 点击左上角 `+`。
 3. 选择 `Add package from git URL...`。
-4. 输入 Gitee 地址：
+4. 粘贴以下任一地址（不需要带 tag，默认跟随仓库默认分支）：
 
 ```text
-https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
+https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge
 ```
-
-也可以使用 GitHub 地址：
 
 ```text
-https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
+https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge
 ```
+
+> 需要本机安装 Git 并加入 `PATH`。如需固定版本，可在末尾追加 tag，例如 `#v0.8.0`。不追加 tag 时安装的是默认分支最新代码；有新提交时可使用 Package Manager 的更新操作或移除后重新添加来刷新缓存。
 
 导入后，Bridge 会在 Unity Editor 加载时自动启动。
 
 通过菜单 `Tools > Unity MCP` 打开编辑器窗口，窗口集中展示：
 
-- 当前 Bridge 监听地址、运行状态、Unity 版本、工程名称与路径。
+- 当前 Bridge 监听地址、运行状态、Unity 版本、Bridge 版本、协议版本、工程名称与路径。
 - 启动 / 停止 Bridge、复制监听地址。
-- Bridge Permissions 三个开关。
+- Bridge Permissions、截图管理、认证 token 开关。
 - 实时滚动的 Bridge 日志，支持按级别过滤、关键字过滤、自动滚动、清空缓冲、打开日志文件。
 
 Bridge 日志位置：
@@ -67,12 +69,22 @@ Bridge 日志位置：
 Library/UnityMcp/bridge.log
 ```
 
+Bridge 首次启动时会生成认证 token：
+
+```text
+Library/UnityMcp/bridge.token
+```
+
+MCP Server 会自动读取该文件，并在 `/command` 请求中携带 `X-Unity-Mcp-Token`。
+Bridge 还会拒绝带 `Origin` 的请求、非 `application/json` 请求和非 loopback `Host`。
+如果使用旧版 MCP Server，可在 `Tools > Unity MCP` 中关闭 `Require Auth Token` 作为临时兼容方案。
+
 ## 使用 MCP Server
 
 MCP Server 独立发布为 npm 包，MCP 客户端推荐通过 `npx` 启动：
 
 ```bash
-npx -y @luoluo123/unity-mcp-server@0.7.0
+npx -y @luoluo123/unity-mcp-server@0.8.0
 ```
 
 本地开发本仓库时，可进入 `server/` 目录构建：
@@ -95,7 +107,7 @@ npm run build
 在 MCP 客户端中添加 stdio server，启动命令使用：
 
 ```bash
-npx -y @luoluo123/unity-mcp-server@0.7.0
+npx -y @luoluo123/unity-mcp-server@0.8.0
 ```
 
 如果客户端配置需要拆分 `command` 和 `args`，可使用：
@@ -105,7 +117,7 @@ npx -y @luoluo123/unity-mcp-server@0.7.0
   "command": "npx",
   "args": [
     "-y",
-    "@luoluo123/unity-mcp-server@0.7.0"
+    "@luoluo123/unity-mcp-server@0.8.0"
   ]
 }
 ```
@@ -125,14 +137,14 @@ npx -y @luoluo123/unity-mcp-server@0.7.0
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.7.0"
+        "@luoluo123/unity-mcp-server@0.8.0"
       ],
       "env": {
         "UNITY_MCP_AUTO_DETECT": "true",
         "UNITY_MCP_DETECT_HOST": "127.0.0.1",
         "UNITY_MCP_DETECT_PORT_START": "8765",
         "UNITY_MCP_DETECT_PORT_END": "8775",
-        "UNITY_MCP_TIMEOUT_MS": "30000"
+        "UNITY_MCP_TIMEOUT_MS": "60000"
       }
     }
   }
@@ -147,14 +159,14 @@ npx -y @luoluo123/unity-mcp-server@0.7.0
   "command": "npx",
   "args": [
     "-y",
-    "@luoluo123/unity-mcp-server@0.7.0"
+    "@luoluo123/unity-mcp-server@0.8.0"
   ],
   "env": {
     "UNITY_MCP_AUTO_DETECT": "true",
     "UNITY_MCP_DETECT_HOST": "127.0.0.1",
     "UNITY_MCP_DETECT_PORT_START": "8765",
     "UNITY_MCP_DETECT_PORT_END": "8775",
-    "UNITY_MCP_TIMEOUT_MS": "30000"
+    "UNITY_MCP_TIMEOUT_MS": "60000"
   },
   "enabled": true
 }
@@ -177,12 +189,12 @@ npx -y @luoluo123/unity-mcp-server@0.7.0
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.7.0"
+        "@luoluo123/unity-mcp-server@0.8.0"
       ],
       "env": {
         "UNITY_MCP_BRIDGE_URL": "http://127.0.0.1:8765",
         "UNITY_MCP_AUTO_DETECT": "false",
-        "UNITY_MCP_TIMEOUT_MS": "30000"
+        "UNITY_MCP_TIMEOUT_MS": "60000"
       }
     }
   }
@@ -201,7 +213,7 @@ npx -y @luoluo123/unity-mcp-server@0.7.0
 
 ```text
 UNITY_MCP_BRIDGE_URL=http://127.0.0.1:8765
-UNITY_MCP_TIMEOUT_MS=30000
+UNITY_MCP_TIMEOUT_MS=60000
 UNITY_MCP_AUTO_DETECT=true
 UNITY_MCP_DETECT_HOST=127.0.0.1
 UNITY_MCP_DETECT_PORT_START=8765
@@ -213,7 +225,7 @@ UNITY_MCP_PROJECT_NAME=
 说明：
 
 - `UNITY_MCP_BRIDGE_URL`：指定 Bridge 地址。设置后会跳过工程发现逻辑，直接连接该地址。
-- `UNITY_MCP_TIMEOUT_MS`：MCP Server 等待 Bridge 响应的超时时间。
+- `UNITY_MCP_TIMEOUT_MS`：MCP Server 等待 Bridge 响应的超时时间，默认 60000 ms。写命令超时后不会自动重试。
 - `UNITY_MCP_AUTO_DETECT`：为 `true` 时自动扫描本地端口。
 - `UNITY_MCP_DETECT_PORT_START` / `UNITY_MCP_DETECT_PORT_END`：自动探测端口范围。
 - `UNITY_MCP_PROJECT_PATH`：用工程绝对路径绑定目标 Unity 工程，用于同时开多个工程的场景。匹配 Bridge `/health` 返回的 `projectPath`。
@@ -235,7 +247,7 @@ UNITY_MCP_PROJECT_NAME=
 - 一个 MCP 客户端只服务一个 Unity 工程：在 MCP 配置 `env` 中加 `UNITY_MCP_PROJECT_PATH` 或 `UNITY_MCP_PROJECT_NAME`。
 - 一个 MCP 客户端服务多个 Unity 工程：保持环境变量为空，运行时调用 `unity_bridge_list` 查看候选，再用 `unity_bridge_select` 切换目标 Bridge。
 
-Bridge `/health` 现在会返回 `projectPath`、`productName`、`instanceId` 三项工程身份信息。`instanceId` 在每次 Unity Editor 启动时变化，MCP Server 据此识别 Bridge 是否仍是同一个进程。
+Bridge `/health` 会返回 `projectPath`、`productName`、`instanceId`、`protocolVersion`、`bridgeVersion`、`authRequired` 等身份信息。Bridge 的 `instanceId` 在每次 Unity Editor 启动时变化，MCP Server 据此识别 Bridge 是否仍是同一个进程；对象命令中的 `instanceId` 则是 Unity 对象的实例 ID，两者含义不同。
 
 ### 多工程配置示例
 
@@ -248,7 +260,7 @@ Bridge `/health` 现在会返回 `projectPath`、`productName`、`instanceId` �
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.7.0"
+        "@luoluo123/unity-mcp-server@0.8.0"
       ],
       "env": {
         "UNITY_MCP_PROJECT_NAME": "ClientA"
@@ -258,7 +270,7 @@ Bridge `/health` 现在会返回 `projectPath`、`productName`、`instanceId` �
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.7.0"
+        "@luoluo123/unity-mcp-server@0.8.0"
       ],
       "env": {
         "UNITY_MCP_PROJECT_PATH": "F:\\Projects\\ClientB"
@@ -277,14 +289,14 @@ Bridge `/health` 现在会返回 `projectPath`、`productName`、`instanceId` �
       "command": "npx",
       "args": [
         "-y",
-        "@luoluo123/unity-mcp-server@0.7.0"
+        "@luoluo123/unity-mcp-server@0.8.0"
       ],
       "env": {
         "UNITY_MCP_AUTO_DETECT": "true",
         "UNITY_MCP_DETECT_HOST": "127.0.0.1",
         "UNITY_MCP_DETECT_PORT_START": "8765",
         "UNITY_MCP_DETECT_PORT_END": "8775",
-        "UNITY_MCP_TIMEOUT_MS": "30000"
+        "UNITY_MCP_TIMEOUT_MS": "60000"
       }
     }
   }
@@ -769,7 +781,7 @@ unity_script_create
 {
   "path": "Player",
   "typeName": "MyBehaviour",
-  "compileTimeoutMs": 30000
+  "compileTimeoutMs": 20000
 }
 ```
 
@@ -977,6 +989,8 @@ Tools > Unity MCP
 - `Allow Scene Object Delete`：控制 `unity_gameobject_delete` 和 `unity_component_remove`。
 - `Allow Script Write`：控制 `unity_script_create`。
 - `Allow Asset Delete`：控制 `unity_asset_delete`。
+- `Allow Asset Write`：控制 `unity_prefab_create`、`unity_prefab_apply`、`unity_material_set_property`、`unity_scene_save_as`、`unity_asset_create_folder`。
+- `Require Auth Token`：控制是否要求 `X-Unity-Mcp-Token`，默认开启。
 
 关闭后，对应 MCP Bridge 命令会返回：
 
@@ -1007,9 +1021,11 @@ unity_bridge_get_config
 返回内容包含：
 
 - `allowSceneDelete`
-- `allowDelete`
 - `allowScriptWrite`
 - `allowAssetDelete`
+- `allowAssetWrite`
+- `requireAuthToken`
+- `maxScreenshots`
 - `logPath`
 
 查看日志路径：
@@ -1017,6 +1033,9 @@ unity_bridge_get_config
 ```text
 unity_bridge_get_log_path
 ```
+
+Bridge 日志每行包含 PID；`/health` 返回主线程缓存快照，不会被长命令或模态框阻塞。
+如果 `unity_health` 超时，优先检查 Unity 是否弹出了保存/导入对话框。
 
 日志默认写入：
 
@@ -1100,6 +1119,164 @@ m_Materials.Array.data[0]
 ```
 
 复杂组件建议先通过 Unity Inspector、调试脚本或已有序列化结构确认 property path。
+如果属性不存在，错误 details 中的 `availableProperties` 会返回当前组件可见的 SerializedProperty 路径。
+
+### 对象寻址：path 与 instanceId
+
+所有基于对象的命令都支持 `instanceId`，用于处理重名路径或未激活对象：
+
+```json
+{
+  "instanceId": -12345,
+  "typeName": "RectTransform",
+  "propertyPath": "m_SizeDelta"
+}
+```
+
+`unity_gameobject_find`、`unity_hierarchy_list` 等路径查找现在包含未激活对象。
+`instanceId` 可能为负数，`0` 表示未提供。
+
+## Console 工具
+
+读取最近日志：
+
+```json
+{
+  "types": ["Error", "Exception"],
+  "count": 50
+}
+```
+
+```text
+unity_console_get_logs
+```
+
+清空 Unity Console 与 Bridge 内部日志缓冲：
+
+```text
+unity_console_clear
+```
+
+## Viewport 截图
+
+```json
+{
+  "target": "GameView",
+  "width": 1280,
+  "height": 720,
+  "includeBase64": true
+}
+```
+
+```text
+unity_viewport_screenshot
+```
+
+- `target`：`SceneView`、`GameView`、`MainCamera`。
+- Play Mode 下 GameView 优先使用 `ScreenCapture`，可以包含 Screen Space Overlay UI。
+- 编辑模式下 GameView 回退到相机渲染，不包含 Overlay UI 和 SceneView Gizmos；返回字段 `captureMode` / `includesOverlayUI` 会说明实际方式。
+- `includeBase64=true` 时 MCP Server 会返回文本元数据 + MCP `image` content block。
+- 截图保存在 `Library/UnityMcp/Screenshots`，按 `MaxScreenshots` 自动轮换。
+
+## Editor Play Mode
+
+```json
+{
+  "action": "play"
+}
+```
+
+```text
+unity_editor_play_mode
+```
+
+支持 `play`、`stop`、`pause`、`unpause`、`step`、`getState`。
+进入 Play Mode 可能触发域重载，Bridge 会在重载后自动恢复。
+
+## UI 原型
+
+```json
+{
+  "type": "Button",
+  "name": "StartButton",
+  "text": "开始",
+  "parentPath": "Canvas"
+}
+```
+
+```text
+unity_ui_create
+```
+
+支持 `Canvas`、`Button`、`Text`、`Image`、`Panel`。
+
+- 仅创建 Button 时自动创建 EventSystem。
+- 工程安装新输入系统时优先使用 `InputSystemUIInputModule`。
+- TextMeshPro 默认字体资源未导入时回退到 UGUI `Text`，避免文字不可见。
+- 父节点可用 `parentPath` 或 `parentInstanceId` 指定。
+
+## Physics 工具
+
+复合包围盒：
+
+```json
+{
+  "path": "Player",
+  "includeInactive": true
+}
+```
+
+```text
+unity_bounds_get
+```
+
+同时合并子节点 Renderer 与 Collider 的全局包围盒。
+
+物理射线：
+
+```json
+{
+  "origin": { "x": 0, "y": 10, "z": 0 },
+  "direction": { "x": 0, "y": -1, "z": 0 },
+  "maxDistance": 100,
+  "layerMask": -5,
+  "queryTriggers": false
+}
+```
+
+```text
+unity_raycast
+```
+
+返回命中点、法线、Collider 所在对象路径和 `colliderInstanceId`。
+
+## Material 工具
+
+```json
+{
+  "path": "Cube",
+  "materialIndex": 0,
+  "color": { "r": 1, "g": 0, "b": 0, "a": 1 },
+  "floatProperties": { "_Metallic": 0.5 },
+  "textureAssetPath": "Assets/Textures/Grid.png",
+  "textureProperty": "_MainTex"
+}
+```
+
+```text
+unity_material_set_property
+```
+
+- 可用 `assetPath` 直接修改材质资源，或用 `path` / `instanceId` 指定场景 Renderer。
+- 返回 `appliedProperties` 与 `skippedProperties`，便于判断 Shader 是否支持某属性。
+- 从 GameObject 修改时使用 `sharedMaterials`，会影响所有引用同一材质的对象；返回 `sharedMaterial` 与 `warning` 提示。
+
+## Scene 安全与 Asset 分页
+
+- `scene.save` 对从未保存过的场景直接返回 `INVALID_PARAMS`，不会弹出保存对话框。
+- `scene.new` / `scene.open` 在存在 dirty 场景时返回 `SCENE_DIRTY`；确认丢弃未保存修改时传 `discardUnsaved: true`。
+- `scene.saveAs` / `prefab.create` 默认不覆盖已有资源；需要覆盖时传 `overwrite: true`。
+- `asset.find` 支持 `offset` / `limit`，返回 `totalCount` 和 `truncated`。
 
 ## 推荐使用顺序
 
@@ -1115,5 +1292,8 @@ m_Materials.Array.data[0]
 8. `unity_script_attach`
 9. `unity_scene_save_as`
 10. `unity_prefab_create`
+11. `unity_console_get_logs`
+12. `unity_viewport_screenshot`
+13. `unity_editor_play_mode`
 
-完成以上验证后，再使用 Asset、Inspector 属性和批量场景修改能力。
+完成以上验证后，再使用 Asset、Inspector 属性、UI、Physics、Material 和批量场景修改能力。

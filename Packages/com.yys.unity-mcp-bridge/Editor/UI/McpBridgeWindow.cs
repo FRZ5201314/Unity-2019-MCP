@@ -111,6 +111,8 @@ namespace UnityMcp.UI
             }
 
             EditorGUILayout.LabelField("Unity 版本", Application.unityVersion);
+            EditorGUILayout.LabelField("Bridge 版本", McpHealthState.BridgeVersion ?? "(unknown)");
+            EditorGUILayout.LabelField("协议版本", McpHealthState.ProtocolVersion.ToString());
             EditorGUILayout.LabelField("工程名称", Application.productName);
             EditorGUILayout.LabelField("工程路径", GetProjectPath());
 
@@ -166,6 +168,29 @@ namespace UnityMcp.UI
                 BridgeSettings.AllowAssetDelete = assetDelete;
                 BridgeLogger.Info("allowAssetDelete set to " + assetDelete);
             }
+
+            var assetWrite = EditorGUILayout.ToggleLeft("Allow Asset Write (prefab.create / prefab.apply / material.setProperty / scene.saveAs / asset.createFolder)", BridgeSettings.AllowAssetWrite);
+            if (assetWrite != BridgeSettings.AllowAssetWrite)
+            {
+                BridgeSettings.AllowAssetWrite = assetWrite;
+                BridgeLogger.Info("allowAssetWrite set to " + assetWrite);
+            }
+
+            var requireAuth = EditorGUILayout.ToggleLeft("Require Auth Token (recommended)", BridgeSettings.RequireAuthToken);
+            if (requireAuth != BridgeSettings.RequireAuthToken)
+            {
+                BridgeSettings.RequireAuthToken = requireAuth;
+                BridgeLogger.Info("requireAuthToken set to " + requireAuth);
+            }
+
+            if (BridgeSettings.RequireAuthToken)
+            {
+                EditorGUILayout.SelectableLabel("Token 文件: " + BridgeAuth.TokenFilePath, EditorStyles.miniLabel, GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                if (GUILayout.Button("复制 Token", GUILayout.Width(100)))
+                {
+                    EditorGUIUtility.systemCopyBuffer = BridgeAuth.Token;
+                }
+            }
         }
 
         private void DrawScreenshotSection()
@@ -187,7 +212,7 @@ namespace UnityMcp.UI
 
                 if (GUILayout.Button("打开截图目录", EditorStyles.miniButtonLeft, GUILayout.Width(90)))
                 {
-                    var dir = Commands.ViewportCommands.ScreenshotDirectory;
+                    var dir = Commands.ViewportCommands.ScreenshotDirectoryPath;
                     if (Directory.Exists(dir))
                     {
                         EditorUtility.RevealInFinder(dir);

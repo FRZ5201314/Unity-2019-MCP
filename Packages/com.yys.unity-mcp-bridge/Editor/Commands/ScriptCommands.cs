@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using UnityMcp.Models;
 using UnityMcp.Utils;
@@ -14,46 +15,72 @@ namespace UnityMcp.Commands
         public static object Create(Dictionary<string, object> parameters)
         {
             var assetPath = ParamUtil.RequiredString(parameters, "assetPath");
-            var className = ParamUtil.Get<string>(parameters, "className", null);
+            assetPath = AssetPathUtil.RequireAssetFile(assetPath, ".cs");
+
             var overwrite = ParamUtil.Get(parameters, "overwrite", false);
-            if (!assetPath.StartsWith("Assets/") || !assetPath.EndsWith(".cs"))
-            {
-                throw new IOException("Script path must be under Assets and end with .cs: " + assetPath);
-            }
+            var className = ParamUtil.Get<string>(parameters, "className", null);
+            var fileName = Path.GetFileNameWithoutExtension(assetPath);
+            var content = ParamUtil.Get<string>(parameters, "content", null);
+            var generatedContent = string.IsNullOrEmpty(content);
 
             if (string.IsNullOrEmpty(className))
             {
-                className = Path.GetFileNameWithoutExtension(assetPath);
+                className = fileName;
             }
 
             if (!Regex.IsMatch(className, "^[A-Za-z_][A-Za-z0-9_]*$"))
             {
-                throw new IOException("Invalid C# class name: " + className);
+                throw new ArgumentException("Invalid C# class name: " + className);
             }
 
-            if (File.Exists(assetPath) && !overwrite)
+            if (generatedContent)
             {
-                throw new IOException("Script already exists: " + assetPath);
-            }
+                // Unity 要求 MonoBehaviour 类名与文件名一致；自动生成的脚本强制校验。
+                if (!string.Equals(className, fileName, StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("className must match the script file name when content is generated: " + fileName);
+                }
 
-            var directory = Path.GetDirectoryName(assetPath);
-            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            var content = ParamUtil.Get<string>(parameters, "content", null);
-            if (string.IsNullOrEmpty(content))
-            {
                 content = "using UnityEngine;\n\npublic class " + className + " : MonoBehaviour\n{\n}\n";
             }
 
-            File.WriteAllText(assetPath, content);
+            var fullPath = AssetPathUtil.GetFullPath(assetPath);
+            var existedBefore = File.Exists(fullPath);
+            if (existedBefore && !overwrite)
+            {
+                var existing = File.ReadAllText(fullPath);
+                if (string.Equals(NormalizeNewlines(existing), NormalizeNewlines(content), StringComparison.Ordinal))
+                {
+                    // 域重载后客户端重试时，内容一致直接视为成功，避免误报“脚本已存在”。
+                    return new
+                    {
+                        assetPath = assetPath,
+                        className = className,
+                        created = false,
+                        overwritten = false,
+                        alreadyExists = true,
+                        requestedCompilation = false
+                    };
+                }
+
+                throw new IOException("Script already exists with different content: " + assetPath);
+            }
+
+            AssetPathUtil.EnsureAssetDirectory(assetPath);
+            File.WriteAllText(fullPath, content, new UTF8Encoding(false));
             AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
             CompilationPipeline.RequestScriptCompilation();
             EditorApplication.QueuePlayerLoopUpdate();
-            return new { assetPath = assetPath, className = className, created = true, requestedCompilation = true };
+            return new
+            {
+                assetPath = assetPath,
+                className = className,
+                created = !existedBefore,
+                overwritten = existedBefore,
+                alreadyExists = false,
+                requestedCompilation = true
+            };
         }
 
         public static object Attach(Dictionary<string, object> parameters)
@@ -82,11 +109,22 @@ namespace UnityMcp.Commands
             {
                 reason = reason,
                 path = ParamUtil.Get<string>(parameters, "path", null),
+                instanceId = ParamUtil.Get(parameters, "instanceId", 0),
                 typeName = ParamUtil.Get<string>(parameters, "typeName", null),
                 isUpdating = EditorApplication.isUpdating,
                 isCompiling = EditorApplication.isCompiling,
                 hint = "Check Unity Console compile errors and ensure the requested typeName is a non-abstract MonoBehaviour or Component type."
             };
+        }
+
+        private static string NormalizeNewlines(string value)
+        {
+            if (value == null)
+            {
+                return null;
+            }
+
+            return value.Replace("\r\n", "\n").Replace('\r', '\n');
         }
     }
 }

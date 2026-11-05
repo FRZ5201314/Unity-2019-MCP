@@ -428,7 +428,16 @@ namespace UnityMcp.Utils
                             builder.Append("\\t");
                             break;
                         default:
-                            builder.Append(c);
+                            if (c < ' ')
+                            {
+                                // JSON 不允许字符串中出现未转义的控制字符；Console 日志可能包含 ANSI 转义。
+                                builder.Append("\\u");
+                                builder.Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                            }
+                            else
+                            {
+                                builder.Append(c);
+                            }
                             break;
                     }
                 }

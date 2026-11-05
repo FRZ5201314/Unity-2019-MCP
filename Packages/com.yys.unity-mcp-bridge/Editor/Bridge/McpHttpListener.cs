@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -12,6 +13,10 @@ namespace UnityMcp.Bridge
 {
     public class McpHttpListener
     {
+        private const int MaxRequestBodyBytes = 10 * 1024 * 1024;
+        private const int DefaultCompileWaitMs = 20000;
+        private const int MaxRequestsPerSecond = 200;
+
         private class ScriptAttachWaitStatus
         {
             public bool isUpdating;
@@ -29,18 +34,24 @@ namespace UnityMcp.Bridge
             public string stackTrace;
         }
 
+        private readonly string _host;
+        private readonly int _port;
         private readonly string _prefix;
         private readonly int _timeoutMs;
+        private readonly object _rateLock = new object();
+        private long _rateWindowTicks;
+        private int _rateCount;
         private HttpListener _listener;
         private Thread _thread;
-        private bool _running;
+        private volatile bool _running;
         private static readonly object CapturedLogsLock = new object();
         private static readonly System.Collections.Generic.List<CapturedLog> CapturedLogs = new System.Collections.Generic.List<CapturedLog>();
         private static bool _logCaptureInitialized;
-        private static readonly string InstanceId = Guid.NewGuid().ToString("N");
 
         public McpHttpListener(string host, int port, int timeoutMs)
         {
+            _host = host;
+            _port = port;
             _prefix = "http://" + host + ":" + port + "/";
             _timeoutMs = timeoutMs;
             EnsureLogCaptureInitialized();
@@ -65,33 +76,69 @@ namespace UnityMcp.Bridge
             _thread = new Thread(ListenLoop);
             _thread.IsBackground = true;
             _thread.Start();
-            Debug.Log("Unity MCP bridge listening on " + _prefix);
+            McpHealthState.Initialize();
+            McpHealthState.SetBridgeUrl(_prefix.TrimEnd('/'));
+            BridgeLogger.Info("Unity MCP bridge listening on " + _prefix);
         }
 
         public void Stop()
         {
             _running = false;
-            if (_listener != null)
+
+            var listener = _listener;
+            _listener = null;
+            if (listener != null)
             {
-                _listener.Close();
-                _listener = null;
+                try
+                {
+                    listener.Close();
+                }
+                catch
+                {
+                    // 关闭阶段的异常不影响后续域重载。
+                }
+            }
+
+            var thread = _thread;
+            _thread = null;
+            if (thread != null && thread.IsAlive)
+            {
+                try
+                {
+                    thread.Join(200);
+                }
+                catch
+                {
+                    // Ignore shutdown races.
+                }
             }
         }
 
         private void ListenLoop()
         {
-            while (_running && _listener != null)
+            while (_running)
             {
+                var listener = _listener;
+                if (listener == null)
+                {
+                    break;
+                }
+
                 try
                 {
-                    var context = _listener.GetContext();
+                    var context = listener.GetContext();
                     ThreadPool.QueueUserWorkItem(_ => Handle(context));
                 }
                 catch (Exception ex)
                 {
-                    if (_running)
+                    if (!_running)
                     {
-                        Debug.LogError("Unity MCP listener error: " + ex);
+                        break;
+                    }
+
+                    if (!(ex is ThreadAbortException))
+                    {
+                        BridgeLogger.Error("Unity MCP listener error: " + ex);
                     }
                 }
             }
@@ -101,36 +148,63 @@ namespace UnityMcp.Bridge
         {
             try
             {
+                if (!IsAllowedHost(context.Request))
+                {
+                    WriteJson(context, 200, McpCommandResponse.Fail(null, "HOST_FORBIDDEN", "Only loopback Host headers are accepted.", null));
+                    return;
+                }
+
                 if (context.Request.HttpMethod == "GET" && context.Request.Url.AbsolutePath == "/health")
                 {
-                    var health = MainThreadDispatcher.Invoke(
-                        () =>
-                        {
-                            var dataPath = Application.dataPath;
-                            var projectPath = dataPath.EndsWith("/Assets")
-                                ? dataPath.Substring(0, dataPath.Length - "/Assets".Length)
-                                : dataPath;
-                            return new
-                            {
-                                ok = true,
-                                service = "Unity MCP",
-                                unityVersion = Application.unityVersion,
-                                bridgeUrl = _prefix,
-                                projectPath = projectPath,
-                                productName = Application.productName,
-                                instanceId = InstanceId,
-                                config = BridgeSettings.ToDto()
-                            };
-                        },
-                        _timeoutMs);
-                    WriteJson(context, 200, health);
+                    // 使用主线程缓存的快照，避免健康检查排队等待长命令。
+                    WriteJson(context, 200, McpHealthState.GetSnapshot());
                     return;
                 }
 
                 if (context.Request.HttpMethod == "POST" && context.Request.Url.AbsolutePath == "/command")
                 {
-                    var body = ReadBody(context.Request);
-                    var request = JsonUtil.FromJson<McpCommandRequest>(body);
+                    // 限流放在认证前，避免未授权请求绕过限流。
+                    if (IsRateLimited())
+                    {
+                        WriteJson(context, 200, McpCommandResponse.Fail(null, "RATE_LIMITED", "Too many requests. Slow down and retry.", null));
+                        return;
+                    }
+
+                    var rejection = ValidateCommandRequest(context.Request);
+                    if (rejection != null)
+                    {
+                        WriteJson(context, 200, rejection);
+                        return;
+                    }
+
+                    if (context.Request.ContentLength64 > MaxRequestBodyBytes)
+                    {
+                        WriteJson(context, 200, McpCommandResponse.Fail(null, "REQUEST_TOO_LARGE", "Request body exceeds the 10 MB limit.", null));
+                        return;
+                    }
+
+                    string body;
+                    try
+                    {
+                        body = ReadBody(context.Request, MaxRequestBodyBytes);
+                    }
+                    catch (Exception ex)
+                    {
+                        WriteJson(context, 200, McpCommandResponse.Fail(null, "REQUEST_TOO_LARGE", ex.Message, null));
+                        return;
+                    }
+
+                    McpCommandRequest request;
+                    try
+                    {
+                        request = JsonUtil.FromJson<McpCommandRequest>(body);
+                    }
+                    catch (Exception ex)
+                    {
+                        WriteJson(context, 200, McpCommandResponse.Fail(null, "INVALID_PARAMS", "Invalid JSON request body: " + ex.Message, null));
+                        return;
+                    }
+
                     var commandName = request == null ? "<invalid>" : request.command;
                     BridgeLogger.Info("Command received: " + commandName);
                     var waitError = WaitForCompilationIfNeeded(request);
@@ -160,16 +234,106 @@ namespace UnityMcp.Bridge
             }
             catch (Exception ex)
             {
+                if (!_running || ex is ThreadAbortException)
+                {
+                    return;
+                }
+
                 BridgeLogger.Error("HTTP handler failed: " + ex);
-                WriteJson(context, 500, McpCommandResponse.Fail(null, "OPERATION_FAILED", ex.Message, ex.ToString()));
+                WriteJson(context, 200, McpCommandResponse.Fail(null, "OPERATION_FAILED", ex.Message, ex.ToString()));
             }
         }
 
-        private static string ReadBody(HttpListenerRequest request)
+        private bool IsRateLimited()
         {
-            using (var reader = new StreamReader(request.InputStream, request.ContentEncoding))
+            lock (_rateLock)
             {
-                return reader.ReadToEnd();
+                var now = DateTime.UtcNow.Ticks;
+                if (now - _rateWindowTicks >= TimeSpan.TicksPerSecond)
+                {
+                    _rateWindowTicks = now;
+                    _rateCount = 0;
+                }
+
+                _rateCount++;
+                return _rateCount > MaxRequestsPerSecond;
+            }
+        }
+
+        private bool IsAllowedHost(HttpListenerRequest request)
+        {
+            var hostHeader = request.Headers["Host"];
+            if (string.IsNullOrEmpty(hostHeader))
+            {
+                // HTTP/1.0 客户端可能不带 Host；真正需要防的是浏览器/DNS rebinding 提供的非 loopback Host。
+                return true;
+            }
+
+            var expected = _host + ":" + _port;
+            if (string.Equals(hostHeader, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return string.Equals(hostHeader, "localhost:" + _port, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static McpCommandResponse ValidateCommandRequest(HttpListenerRequest request)
+        {
+            var origin = request.Headers["Origin"];
+            if (!string.IsNullOrEmpty(origin))
+            {
+                return McpCommandResponse.Fail(
+                    null,
+                    "ORIGIN_FORBIDDEN",
+                    "Cross-origin requests are not allowed. Configure the MCP Server to call the bridge directly.",
+                    null);
+            }
+
+            var contentType = request.ContentType;
+            if (string.IsNullOrEmpty(contentType) || !contentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            {
+                return McpCommandResponse.Fail(
+                    null,
+                    "INVALID_CONTENT_TYPE",
+                    "Content-Type must be application/json.",
+                    null);
+            }
+
+            if (!BridgeAuth.Validate(request))
+            {
+                return McpCommandResponse.Fail(
+                    null,
+                    "UNAUTHORIZED",
+                    "Missing or invalid " + BridgeAuth.HeaderName + ". Read Library/UnityMcp/bridge.token or disable Require Auth Token in Tools > Unity MCP.",
+                    null);
+            }
+
+            return null;
+        }
+
+        private static string ReadBody(HttpListenerRequest request, int maxChars)
+        {
+            using (var reader = new StreamReader(request.InputStream, request.ContentEncoding ?? Encoding.UTF8))
+            {
+                var builder = new StringBuilder();
+                var buffer = new char[8192];
+                while (true)
+                {
+                    var read = reader.Read(buffer, 0, buffer.Length);
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    builder.Append(buffer, 0, read);
+                    if (builder.Length > maxChars)
+                    {
+                        throw new InvalidOperationException("Request body exceeds the 10 MB limit.");
+                    }
+                }
+
+                return builder.ToString();
             }
         }
 
@@ -180,15 +344,26 @@ namespace UnityMcp.Bridge
                 return null;
             }
 
-            var timeoutMs = ParamUtil.Get(request.@params, "compileTimeoutMs", _timeoutMs);
+            var defaultTimeout = Math.Min(_timeoutMs, DefaultCompileWaitMs);
+            var requestedTimeout = ParamUtil.Get(request.@params, "compileTimeoutMs", defaultTimeout);
+            var timeoutMs = Math.Max(1000, Math.Min(requestedTimeout, _timeoutMs));
             var typeName = ParamUtil.Get<string>(request.@params, "typeName", null);
             var start = DateTime.UtcNow;
             var lastStatus = new ScriptAttachWaitStatus();
             while (true)
             {
-                lastStatus = (ScriptAttachWaitStatus)MainThreadDispatcher.Invoke(
-                    () => GetScriptAttachWaitStatus(typeName),
-                    1000);
+                try
+                {
+                    lastStatus = (ScriptAttachWaitStatus)MainThreadDispatcher.Invoke(
+                        () => GetScriptAttachWaitStatus(typeName),
+                        1000);
+                }
+                catch (TimeoutException)
+                {
+                    // 主线程正忙（编译、导入或模态框）时继续等待，直到总超时。
+                    lastStatus = new ScriptAttachWaitStatus { isUpdating = true, isCompiling = true };
+                }
+
                 if (lastStatus.typeFound && !lastStatus.isCompiling)
                 {
                     return null;
@@ -301,7 +476,17 @@ namespace UnityMcp.Bridge
                 foreach (var log in CapturedLogs)
                 {
                     DateTime logTime;
-                    if (!DateTime.TryParse(log.timeUtc, out logTime) || logTime < sinceUtc)
+                    if (!DateTime.TryParse(log.timeUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out logTime))
+                    {
+                        continue;
+                    }
+
+                    if (logTime.Kind == DateTimeKind.Local)
+                    {
+                        logTime = logTime.ToUniversalTime();
+                    }
+
+                    if (logTime < sinceUtc)
                     {
                         continue;
                     }
@@ -313,15 +498,25 @@ namespace UnityMcp.Bridge
             return recent.ToArray();
         }
 
-        private static void WriteJson(HttpListenerContext context, int statusCode, object payload)
+        private void WriteJson(HttpListenerContext context, int statusCode, object payload)
         {
-            var json = JsonUtil.ToJson(payload);
-            var bytes = Encoding.UTF8.GetBytes(json);
-            context.Response.StatusCode = statusCode;
-            context.Response.ContentType = "application/json; charset=utf-8";
-            context.Response.ContentLength64 = bytes.Length;
-            context.Response.OutputStream.Write(bytes, 0, bytes.Length);
-            context.Response.OutputStream.Close();
+            try
+            {
+                var json = JsonUtil.ToJson(payload);
+                var bytes = Encoding.UTF8.GetBytes(json);
+                context.Response.StatusCode = statusCode;
+                context.Response.ContentType = "application/json; charset=utf-8";
+                context.Response.ContentLength64 = bytes.Length;
+                context.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                context.Response.OutputStream.Close();
+            }
+            catch (Exception ex)
+            {
+                if (_running && !(ex is ThreadAbortException))
+                {
+                    BridgeLogger.Warning("Failed to write HTTP response: " + ex.Message);
+                }
+            }
         }
     }
 }

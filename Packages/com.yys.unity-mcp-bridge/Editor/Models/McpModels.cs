@@ -15,6 +15,21 @@ namespace UnityMcp.Models
         }
     }
 
+    /// <summary>
+    /// 明确的“对象/组件/资源不存在”异常，避免 Dispatcher 依赖异常消息猜测错误码。
+    /// </summary>
+    public class McpNotFoundException : Exception
+    {
+        public string code;
+        public object details;
+
+        public McpNotFoundException(string code, string message, object details) : base(message)
+        {
+            this.code = code;
+            this.details = details;
+        }
+    }
+
     public class McpCommandRequest
     {
         public string id;
@@ -59,6 +74,7 @@ namespace UnityMcp.Models
         public string name;
         public string path;
         public bool activeSelf;
+        public bool activeInHierarchy;
         public string tag;
         public string layerName;
         public int childCount;

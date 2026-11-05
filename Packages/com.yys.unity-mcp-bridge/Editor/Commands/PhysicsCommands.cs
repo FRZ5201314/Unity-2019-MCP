@@ -10,62 +10,56 @@ namespace UnityMcp.Commands
     {
         public static object GetBounds(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
-
-            var renderers = go.GetComponentsInChildren<Renderer>();
-            var colliders = go.GetComponentsInChildren<Collider>();
+            var go = GameObjectPathUtil.ResolveRequired(parameters);
+            var includeInactive = ParamUtil.Get(parameters, "includeInactive", false);
+            var renderers = go.GetComponentsInChildren<Renderer>(includeInactive);
+            var colliders = go.GetComponentsInChildren<Collider>(includeInactive);
 
             if (renderers.Length == 0 && colliders.Length == 0)
             {
                 return new
                 {
                     hasBounds = false,
-                    path = path,
+                    path = GameObjectPathUtil.GetPath(go),
+                    instanceId = go.GetInstanceID(),
                     position = DtoUtil.ToVector3Dto(go.transform.position)
                 };
             }
 
             Bounds combined = new Bounds();
-            bool initialized = false;
+            var initialized = false;
 
-            foreach (var r in renderers)
+            foreach (var renderer in renderers)
             {
                 if (!initialized)
                 {
-                    combined = r.bounds;
+                    combined = renderer.bounds;
                     initialized = true;
                 }
                 else
                 {
-                    combined.Encapsulate(r.bounds);
+                    combined.Encapsulate(renderer.bounds);
                 }
             }
 
-            if (!initialized)
+            foreach (var collider in colliders)
             {
-                foreach (var c in colliders)
+                if (!initialized)
                 {
-                    if (!initialized)
-                    {
-                        combined = c.bounds;
-                        initialized = true;
-                    }
-                    else
-                    {
-                        combined.Encapsulate(c.bounds);
-                    }
+                    combined = collider.bounds;
+                    initialized = true;
+                }
+                else
+                {
+                    combined.Encapsulate(collider.bounds);
                 }
             }
 
             return new
             {
                 hasBounds = true,
-                path = path,
+                path = GameObjectPathUtil.GetPath(go),
+                instanceId = go.GetInstanceID(),
                 center = DtoUtil.ToVector3Dto(combined.center),
                 size = DtoUtil.ToVector3Dto(combined.size),
                 extents = DtoUtil.ToVector3Dto(combined.extents),
@@ -79,6 +73,8 @@ namespace UnityMcp.Commands
             var originDto = ParamUtil.Vector3(parameters, "origin");
             var directionDto = ParamUtil.Vector3(parameters, "direction");
             var maxDistance = ParamUtil.Get(parameters, "maxDistance", 1000f);
+            var layerMask = ParamUtil.Get(parameters, "layerMask", Physics.DefaultRaycastLayers);
+            var queryTriggers = ParamUtil.Get(parameters, "queryTriggers", false);
 
             if (originDto == null || directionDto == null)
             {
@@ -87,9 +83,10 @@ namespace UnityMcp.Commands
 
             var origin = new Vector3(originDto.x, originDto.y, originDto.z);
             var direction = new Vector3(directionDto.x, directionDto.y, directionDto.z).normalized;
+            var triggerMode = queryTriggers ? QueryTriggerInteraction.Collide : QueryTriggerInteraction.Ignore;
 
             RaycastHit hit;
-            if (Physics.Raycast(origin, direction, out hit, maxDistance))
+            if (Physics.Raycast(origin, direction, out hit, maxDistance, layerMask, triggerMode))
             {
                 return new
                 {
@@ -97,7 +94,8 @@ namespace UnityMcp.Commands
                     distance = hit.distance,
                     point = DtoUtil.ToVector3Dto(hit.point),
                     normal = DtoUtil.ToVector3Dto(hit.normal),
-                    colliderGameObject = hit.collider != null ? GameObjectPathUtil.GetPath(hit.collider.gameObject) : null
+                    colliderGameObject = hit.collider != null ? GameObjectPathUtil.GetPath(hit.collider.gameObject) : null,
+                    colliderInstanceId = hit.collider != null ? hit.collider.gameObject.GetInstanceID() : 0
                 };
             }
 

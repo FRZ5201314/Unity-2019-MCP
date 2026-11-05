@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityMcp.Models;
@@ -12,12 +13,20 @@ namespace UnityMcp.Commands
     {
         public static object Create(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var assetPath = ParamUtil.RequiredString(parameters, "assetPath");
-            EnsurePrefabAssetPath(assetPath);
-            EnsureAssetDirectory(assetPath);
+            BridgeSettings.EnsureAssetWriteAllowed();
 
-            var go = FindRequiredGameObject(path);
+            var assetPath = AssetPathUtil.RequireAssetFile(ParamUtil.RequiredString(parameters, "assetPath"), ".prefab");
+            var overwrite = ParamUtil.Get(parameters, "overwrite", false);
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(assetPath) != null && !overwrite)
+            {
+                throw new McpCommandException(
+                    "ASSET_EXISTS",
+                    "Prefab already exists: " + assetPath + ". Pass overwrite=true to replace it.",
+                    new { assetPath = assetPath });
+            }
+
+            AssetPathUtil.EnsureAssetDirectory(assetPath);
+            var go = GameObjectPathUtil.ResolveRequired(parameters);
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, assetPath);
             if (prefab == null)
             {
@@ -30,8 +39,7 @@ namespace UnityMcp.Commands
 
         public static object Instantiate(Dictionary<string, object> parameters)
         {
-            var assetPath = ParamUtil.RequiredString(parameters, "assetPath");
-            var parentPath = ParamUtil.Get<string>(parameters, "parentPath", null);
+            var assetPath = AssetPathUtil.RequireAssetFile(ParamUtil.RequiredString(parameters, "assetPath"), ".prefab");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             if (prefab == null)
             {
@@ -45,13 +53,19 @@ namespace UnityMcp.Commands
             }
 
             Undo.RegisterCreatedObjectUndo(instance, "MCP Instantiate Prefab");
-            if (!string.IsNullOrEmpty(parentPath))
+
+            var parentPath = ParamUtil.Get<string>(parameters, "parentPath", null);
+            var parentInstanceId = ParamUtil.Get(parameters, "parentInstanceId", 0);
+            if (!string.IsNullOrEmpty(parentPath) || parentInstanceId != 0)
             {
-                var parent = GameObjectPathUtil.Find(parentPath);
+                var parent = GameObjectPathUtil.ResolveOptional(parameters, "parentPath", "parentInstanceId");
                 if (parent == null)
                 {
-                    Object.DestroyImmediate(instance);
-                    throw new KeyNotFoundException("Parent GameObject not found: " + parentPath);
+                    UnityEngine.Object.DestroyImmediate(instance);
+                    throw new McpNotFoundException(
+                        "OBJECT_NOT_FOUND",
+                        "Parent GameObject not found: " + (string.IsNullOrEmpty(parentPath) ? "instanceId=" + parentInstanceId : parentPath),
+                        null);
                 }
 
                 instance.transform.SetParent(parent.transform);
@@ -64,52 +78,24 @@ namespace UnityMcp.Commands
 
         public static object Apply(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var go = FindRequiredGameObject(path);
+            BridgeSettings.EnsureAssetWriteAllowed();
+
+            var go = GameObjectPathUtil.ResolveRequired(parameters);
             var prefabRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(go);
             if (prefabRoot == null)
             {
-                throw new McpCommandException("INVALID_PARAMS", "GameObject is not part of a prefab instance: " + path, null);
+                throw new McpCommandException("INVALID_PARAMS", "GameObject is not part of a prefab instance: " + DtoUtil.ToGameObjectDto(go).path, null);
             }
 
             var assetPath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(prefabRoot);
             if (string.IsNullOrEmpty(assetPath))
             {
-                throw new McpCommandException("ASSET_NOT_FOUND", "Prefab asset path not found for instance: " + path, null);
+                throw new McpCommandException("ASSET_NOT_FOUND", "Prefab asset path not found for instance: " + DtoUtil.ToGameObjectDto(go).path, null);
             }
 
             PrefabUtility.ApplyPrefabInstance(prefabRoot, InteractionMode.AutomatedAction);
             AssetDatabase.SaveAssets();
             return new { applied = true, assetPath = assetPath, gameObject = DtoUtil.ToGameObjectDto(prefabRoot) };
-        }
-
-        private static GameObject FindRequiredGameObject(string path)
-        {
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
-
-            return go;
-        }
-
-        private static void EnsurePrefabAssetPath(string assetPath)
-        {
-            if (!assetPath.StartsWith("Assets/") || !assetPath.EndsWith(".prefab"))
-            {
-                throw new McpCommandException("INVALID_PARAMS", "Prefab path must be under Assets and end with .prefab: " + assetPath, null);
-            }
-        }
-
-        private static void EnsureAssetDirectory(string assetPath)
-        {
-            var directory = Path.GetDirectoryName(assetPath);
-            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-            {
-                Directory.CreateDirectory(directory);
-                AssetDatabase.Refresh();
-            }
         }
     }
 }

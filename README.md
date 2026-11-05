@@ -1,148 +1,197 @@
 # 🎮 Unity Editor MCP
 
-让支持 MCP 的 AI 客户端稳定操作 Unity Editor。
+**English** | [简体中文](README.zh-CN.md)
 
-最低兼容 Unity `2019.4 LTS`，支持更高版本。
+Let MCP-capable AI clients drive the Unity Editor reliably.
 
-## ✨ 亮点
+Compatible with Unity `2019.4 LTS` and newer.
 
-- 🚀 Unity Bridge 自动随 Editor 启动，默认监听 `127.0.0.1:8765`
-- 🔎 MCP Server 自动探测 `8765-8775` 端口范围内的 Unity 工程
-- 🧭 支持多 Unity 工程路由，可自动按工程路径、工程名或运行时选择目标
-- 🧊 基础几何体秒级原生创建：`unity_gameobject_create` 支持 `primitiveType`（Cube、Sphere、Capsule、Cylinder、Plane、Quad），0 编译、毫秒级响应
-- 📋 控制台实时自检诊断：`unity_console_get_logs` / `unity_console_clear` 读取 Console 日志与异常堆栈，支持 AI 全自动排错
-- 📸 视口画面捕获：`unity_viewport_screenshot` 实时捕获 SceneView / GameView / Camera 渲染图像，打通多模态视觉闭环
-- 🎮 运行态控制：`unity_editor_play_mode` 自由切换 Play / Stop / Pause / Step，支持自动化运行与验证
-- 🎨 UI 原型极速构建：`unity_ui_create` 一键生成 Button、Text、Image、Panel、Canvas，自动装配 TextMeshPro 与 EventSystem
-- 📐 空间感知与物理射线：`unity_bounds_get` 计算全局复合包围盒，`unity_raycast` 发射物理射线，精准防悬空与穿模
-- 🖌️ 材质属性快速配置：`unity_material_set_property` 快速修改材质颜色、贴图与 Shader 参数
-- 🧱 覆盖场景、Hierarchy、GameObject、Transform、Component、Asset、Prefab、脚本等常用编辑器操作
-- 🛠️ 内置 `Tools > Unity MCP` 窗口，可查看状态、日志和权限开关
+## ✨ Highlights
 
-## 📦 版本
+- 🔐 Local authentication token required by default; loopback-only JSON API that rejects browser cross-origin requests
+- 🚀 Unity Bridge starts automatically with the Editor on `127.0.0.1:8765`; AssetImportWorker processes do not start duplicate Bridges
+- 🔎 MCP Server auto-discovers Unity projects on ports `8765-8775`
+- 🧭 Multi-project routing by project path, project name, or runtime selection
+- 🧊 Native primitives in milliseconds: `unity_gameobject_create` supports Cube, Sphere, Capsule, Cylinder, Plane, and Quad without compiling scripts
+- 📋 Console diagnostics: `unity_console_get_logs` / `unity_console_clear` expose logs and exception stacks for automated troubleshooting
+- 📸 Viewport capture: `unity_viewport_screenshot` captures SceneView, GameView, or MainCamera images for multimodal workflows
+- 🎮 Play mode control: `unity_editor_play_mode` switches Play, Stop, Pause, and Step for automated validation
+- 🎨 Fast UI prototypes: `unity_ui_create` builds Canvas, Button, Text, Image, and Panel with TextMeshPro and EventSystem support
+- 📐 Spatial awareness: `unity_bounds_get` computes composite bounds and `unity_raycast` performs physics raycasts
+- 🖌️ Material editing: `unity_material_set_property` updates colors, textures, and shader float properties
+- 🧱 Broad editor coverage: scenes, hierarchy, GameObjects, transforms, components, assets, prefabs, and scripts
+- 🛠️ Built-in `Tools > Unity MCP` window for status, logs, screenshot management, and permission toggles
 
-| 模块 | 包名 / 版本 |
+## 📦 Versions
+
+| Module | Package / Version |
 | --- | --- |
-| Unity Bridge | `com.yys.unity-mcp-bridge@0.7.1` |
-| MCP Server | `@luoluo123/unity-mcp-server@0.7.0` |
+| Unity Bridge | `com.yys.unity-mcp-bridge@0.8.0` |
+| MCP Server | `@luoluo123/unity-mcp-server@0.8.0` |
 | Unity | `2019.4 LTS+` |
 | Node.js | `18+` |
 
-## ⚡ 快速开始
+## ⚡ Quick Start
 
-### 1. 安装 Unity Bridge
+### 1. Install the Unity Bridge
 
-在 Unity 中打开：
+In Unity, open:
 
 ```text
 Window > Package Manager > + > Add package from git URL...
 ```
 
-输入任一地址：
+Copy one of the following Git URLs. **No tag is required** — the URL installs the latest default branch:
 
 ```text
-https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
+https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge
 ```
 
 ```text
-https://github.com/FRZ5201314/UnityEditorMCP.git?path=/Packages/com.yys.unity-mcp-bridge#v0.7.1
+https://gitee.com/furanzhang/unity-editor-mcp.git?path=/Packages/com.yys.unity-mcp-bridge
 ```
 
-导入后可在 Unity 菜单打开：
+> Unity Package Manager requires Git to be installed and available in `PATH`.
+>
+> To pin a release, append a tag such as `#v0.8.0` to the URL. Without a tag, Unity Package Manager follows the repository's default branch. If you change branches or publish new commits, use Package Manager's update action or remove/re-add the package to refresh the cached Git package.
+
+After the package is imported, open:
 
 ```text
 Tools > Unity MCP
 ```
 
-### 2. 配置 MCP Server
+### 2. Configure the MCP Server
 
-MCP Server 已发布为 npm 包，推荐用 `npx` 启动：
+The MCP Server is published as an npm package. The recommended way to start it is `npx`:
 
 ```json
 {
   "type": "stdio",
   "command": "npx",
-  "args": ["-y", "@luoluo123/unity-mcp-server@0.7.0"],
+  "args": ["-y", "@luoluo123/unity-mcp-server@0.8.0"],
   "env": {
     "UNITY_MCP_AUTO_DETECT": "true",
     "UNITY_MCP_DETECT_HOST": "127.0.0.1",
     "UNITY_MCP_DETECT_PORT_START": "8765",
     "UNITY_MCP_DETECT_PORT_END": "8775",
-    "UNITY_MCP_TIMEOUT_MS": "30000"
+    "UNITY_MCP_TIMEOUT_MS": "60000"
   },
   "enabled": true
 }
 ```
 
-### 3. 验证连接
+> The Bridge requires an authentication token by default. The MCP Server reads the token from the target project's `Library/UnityMcp/bridge.token` automatically; no manual configuration is needed. If you must use an older MCP Server, disable `Require Auth Token` in `Tools > Unity MCP` as a temporary compatibility measure.
 
-启动 Unity Editor 和 MCP 客户端后调用：
+### 3. Verify the Connection
+
+Start the Unity Editor and the MCP client, then call:
 
 ```text
 unity_health
 ```
 
-返回 Bridge 状态信息即连接成功。
+A successful response returns the Bridge status. Bridge logs are written to `Library/UnityMcp/bridge.log`, with the PID included on every line for multi-process diagnostics.
 
-## 🧩 项目结构
+## 🧩 Project Layout
 
 ```text
-Packages/com.yys.unity-mcp-bridge/   Unity Editor Bridge UPM 包
-server/                              Node.js MCP stdio server
-docs/                                使用说明、测试记录和实现文档
+Packages/com.yys.unity-mcp-bridge/   Unity Editor Bridge UPM package (including Tests/Editor)
+server/                              Node.js MCP stdio server (including test/ and CI)
+docs/                                Usage, testing, and implementation documents
+.github/workflows/ci.yml             Node 18/20/22 typecheck and unit tests
 ```
 
-## 🧭 多工程
+## 🧭 Multiple Unity Projects
 
-同时打开多个 Unity 工程时，每个 Bridge 会自动占用 `8765-8775` 中的可用端口。MCP Server 的选择优先级：
+When several Unity projects are open, each Bridge takes an available port in `8765-8775`. The MCP Server selects the target in this order:
 
 1. `UNITY_MCP_BRIDGE_URL`
 2. `UNITY_MCP_PROJECT_PATH`
 3. `UNITY_MCP_PROJECT_NAME`
-4. 当前工作目录推断
-5. 唯一在线 Bridge
-6. 多个候选时通过 `unity_bridge_list` / `unity_bridge_select` 手动选择
+4. Current working directory inference
+5. The only online Bridge
+6. Manual selection with `unity_bridge_list` / `unity_bridge_select` when multiple candidates exist
 
-## 🔐 权限与日志
+## 🔐 Authentication, Permissions, and Logs
 
-Bridge 日志：
+The Bridge listens only on `127.0.0.1` and generates a random token:
+
+```text
+Library/UnityMcp/bridge.token
+```
+
+The MCP Server reads this token automatically and sends it in the `X-Unity-Mcp-Token` header. The Bridge also rejects requests with an `Origin` header, non-`application/json` content, and non-loopback `Host` headers to mitigate browser CSRF and DNS rebinding. Request bodies are limited to 10 MB, and `/command` is limited to 200 requests per second.
+
+If you must use an older MCP Server, disable `Require Auth Token` in `Tools > Unity MCP` as a temporary workaround.
+
+The `Tools > Unity MCP` window provides these toggles:
+
+- `Allow Scene Object Delete`
+- `Allow Asset Delete`
+- `Allow Asset Write` (`prefab.create`, `prefab.apply`, `material.setProperty`, `scene.saveAs`, `asset.createFolder`)
+- `Allow Script Write`
+- `Require Auth Token`
+
+These switches only restrict the MCP Bridge command entry points. They are not a global security boundary for Codex, shell access, the Unity UI, or the filesystem.
+
+Bridge log:
 
 ```text
 Library/UnityMcp/bridge.log
 ```
 
-`Tools > Unity MCP` 中可切换：
+`/health` serves a cached snapshot maintained on the Unity main thread, so it stays responsive even when a long command or modal dialog blocks the Editor.
 
-- `Allow Scene Object Delete`
-- `Allow Asset Delete`
-- `Allow Script Write`
+## 🛠 Common Tools
 
-这些开关只限制 MCP Bridge 暴露的命令入口，不是 Codex、Shell、Unity UI 或文件系统层面的全局安全边界。
+- `unity_health` — connection health check
+- `unity_bridge_list` / `unity_bridge_select` — discover and switch between Bridges
+- `unity_project_get_info` — Unity version and project information
+- `unity_scene_get_active` / `unity_scene_open` / `unity_scene_save` — scene lifecycle management
+- `unity_hierarchy_list` / `unity_gameobject_find` — hierarchy and object lookup; supports inactive objects, `instanceId`, `maxDepth`, and `limit`
+- `unity_gameobject_create` — create GameObjects, including native primitives (`Cube`, `Sphere`, `Capsule`, `Cylinder`, `Plane`, `Quad`)
+- `unity_transform_set` / `unity_transform_get` — world/local transform read and write; supports `instanceId`
+- `unity_component_add` / `unity_component_set_property` — add components and edit properties; missing properties return available property paths
+- `unity_console_get_logs` / `unity_console_clear` — query and clear Console logs and exception stacks
+- `unity_viewport_screenshot` — capture SceneView, GameView, or MainCamera; Play Mode GameView uses `ScreenCapture`, and `includeBase64=true` returns MCP image content
+- `unity_editor_play_mode` — Play / Stop / Pause / Step / GetState
+- `unity_ui_create` — create Canvas, Button, Text, Image, and Panel; prefers TextMeshPro and falls back to UGUI Text
+- `unity_bounds_get` / `unity_raycast` — composite bounds (Renderer + Collider) and physics raycasts
+- `unity_material_set_property` — edit material colors, textures, and shader float properties; returns applied and skipped properties
+- `unity_asset_find` / `unity_asset_refresh` — asset search with `offset` / `limit`, plus AssetDatabase refresh
+- `unity_prefab_create` / `unity_prefab_instantiate` — create and instantiate prefabs; existing prefabs are not overwritten by default
+- `unity_script_create` / `unity_script_attach` — create and attach MonoBehaviour scripts; identical content is treated as an idempotent retry
+- Scene safety: `scene.save` returns an error for an unsaved scene; `scene.new` / `scene.open` require `discardUnsaved=true` to discard unsaved changes
 
-## 🛠 常用工具
- 
-- `unity_health`：连接健康检查
-- `unity_bridge_list` / `unity_bridge_select`：多工程 Bridge 发现与切换
-- `unity_project_get_info`：获取 Unity 版本与工程信息
-- `unity_scene_get_active` / `unity_scene_open` / `unity_scene_save`：场景生命周期管理
-- `unity_hierarchy_list` / `unity_gameobject_find`：层级与对象查找
-- `unity_gameobject_create`：创建 GameObject（支持 `primitiveType`: Cube, Sphere, Capsule 等原生基础几何体）
-- `unity_transform_set` / `unity_transform_get`：世界/本地坐标变换设置与读取
-- `unity_component_add` / `unity_component_set_property`：组件挂载与属性修改
-- `unity_console_get_logs` / `unity_console_clear`：Console 日志与异常堆栈查询及清空
-- `unity_viewport_screenshot`：SceneView / Camera 视口画面捕获输出 PNG 截图
-- `unity_editor_play_mode`：Editor 运行模式控制（Play/Stop/Pause/Step/GetState）
-- `unity_ui_create`：原生创建常用 UI 原型（Canvas, Button, Text, Image, Panel，优先 TMP）
-- `unity_bounds_get` / `unity_raycast`：计算复合全局包围盒与物理射线检测
-- `unity_material_set_property`：快速配置材质颜色、贴图与 Shader 浮点参数
-- `unity_asset_find` / `unity_asset_refresh`：资产检索与刷新
-- `unity_prefab_create` / `unity_prefab_instantiate`：预制体制作与实例化
-- `unity_script_create` / `unity_script_attach`：MonoBehaviour 脚本创建与挂载
+For the full parameter reference, see the [Chinese usage guide](docs/mcp-usage-guide.md).
 
-完整工具和参数见 [完整使用说明](docs/mcp-usage-guide.md)。
+## 🧪 Development
 
-## 📚 文档
+MCP Server:
 
-- [完整使用说明](docs/mcp-usage-guide.md)
-- [开发进度](docs/development-status.md)
-- [实现计划](docs/implementation-plan.md)
+```bash
+cd server
+npm install
+npm run typecheck
+npm test
+```
+
+Unity EditMode tests:
+
+```text
+Window > General > Test Runner > EditMode > Run All
+```
+
+The test assembly requires `com.unity.test-framework`.
+
+## 📚 Documentation
+
+- [Full usage guide (Chinese)](docs/mcp-usage-guide.md)
+- [Development status and recent fixes (Chinese)](docs/development-status.md)
+- [Implementation plan (Chinese)](docs/implementation-plan.md)
+- [Bridge changelog](Packages/com.yys.unity-mcp-bridge/CHANGELOG.md)
+
+## 📄 License
+
+MIT. See [LICENSE](LICENSE).

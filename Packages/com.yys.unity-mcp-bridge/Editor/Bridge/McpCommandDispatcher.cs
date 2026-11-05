@@ -81,6 +81,10 @@ namespace UnityMcp.Bridge
             {
                 return McpCommandResponse.Fail(request.id, "INVALID_PARAMS", ex.Message, null);
             }
+            catch (McpNotFoundException ex)
+            {
+                return McpCommandResponse.Fail(request.id, ex.code, ex.Message, ex.details);
+            }
             catch (KeyNotFoundException ex)
             {
                 var message = ex.Message;
@@ -121,6 +125,16 @@ namespace UnityMcp.Bridge
             if (!BridgeSettings.AllowAssetDelete && command == "asset.delete")
             {
                 return "Asset delete operations are disabled by Unity MCP bridge command permissions.";
+            }
+
+            if (!BridgeSettings.AllowAssetWrite
+                && (command == "prefab.create"
+                    || command == "prefab.apply"
+                    || command == "material.setProperty"
+                    || command == "scene.saveAs"
+                    || command == "asset.createFolder"))
+            {
+                return "Asset write operations are disabled by Unity MCP bridge command permissions.";
             }
 
             return null;

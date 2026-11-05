@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityMcp.Models;
 using UnityMcp.Utils;
 
 namespace UnityMcp.Commands
@@ -11,75 +12,90 @@ namespace UnityMcp.Commands
     {
         public static object SetProperty(Dictionary<string, object> parameters)
         {
-            Material mat = null;
+            BridgeSettings.EnsureAssetWriteAllowed();
+
+            Material material = null;
             var assetPath = ParamUtil.Get<string>(parameters, "assetPath", null);
             var path = ParamUtil.Get<string>(parameters, "path", null);
+            var instanceId = ParamUtil.Get(parameters, "instanceId", 0);
             var materialIndex = ParamUtil.Get(parameters, "materialIndex", 0);
+            var fromGameObject = false;
 
             if (!string.IsNullOrEmpty(assetPath))
             {
-                mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
-                if (mat == null)
+                assetPath = AssetPathUtil.RequireAssetPath(assetPath);
+                material = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+                if (material == null)
                 {
-                    throw new KeyNotFoundException("Material asset not found: " + assetPath);
+                    throw new McpCommandException("ASSET_NOT_FOUND", "Material asset not found: " + assetPath, null);
                 }
             }
-            else if (!string.IsNullOrEmpty(path))
+            else if (!string.IsNullOrEmpty(path) || instanceId != 0)
             {
-                var go = GameObjectPathUtil.Find(path);
-                if (go == null)
-                {
-                    throw new KeyNotFoundException("GameObject not found: " + path);
-                }
-
+                var go = GameObjectPathUtil.ResolveRequired(parameters);
                 var renderer = go.GetComponent<Renderer>();
                 if (renderer == null)
                 {
-                    throw new KeyNotFoundException("No Renderer component found on: " + path);
+                    throw new McpCommandException("COMPONENT_NOT_FOUND", "No Renderer component found on: " + go.name, null);
                 }
 
-                var sharedMats = renderer.sharedMaterials;
-                if (materialIndex < 0 || materialIndex >= sharedMats.Length || sharedMats[materialIndex] == null)
+                var sharedMaterials = renderer.sharedMaterials;
+                if (materialIndex < 0 || materialIndex >= sharedMaterials.Length || sharedMaterials[materialIndex] == null)
                 {
-                    throw new IndexOutOfRangeException("Material index out of range or null: " + materialIndex);
+                    throw new McpCommandException(
+                        "INVALID_PARAMS",
+                        "Material index out of range or null: " + materialIndex,
+                        new { materialCount = sharedMaterials.Length });
                 }
 
-                mat = sharedMats[materialIndex];
+                material = sharedMaterials[materialIndex];
+                fromGameObject = true;
             }
             else
             {
-                throw new ArgumentException("Either assetPath or path (GameObject path) must be provided.");
+                throw new ArgumentException("Either assetPath or path/instanceId must be provided.");
             }
 
-            Undo.RecordObject(mat, "MCP Set Material Property");
+            Undo.RecordObject(material, "MCP Set Material Property");
+
+            var applied = new List<string>();
+            var skipped = new List<string>();
 
             if (parameters.ContainsKey("color"))
             {
                 var color = ReadColor(parameters["color"]);
-                var colorProp = ParamUtil.Get<string>(parameters, "colorProperty", null);
-                if (!string.IsNullOrEmpty(colorProp) && mat.HasProperty(colorProp))
+                var colorProperty = ParamUtil.Get<string>(parameters, "colorProperty", null);
+                if (!string.IsNullOrEmpty(colorProperty))
                 {
-                    mat.SetColor(colorProp, color);
+                    ApplyColor(material, colorProperty, color, applied, skipped);
                 }
-                else if (mat.HasProperty("_BaseColor"))
+                else if (material.HasProperty("_BaseColor"))
                 {
-                    mat.SetColor("_BaseColor", color);
+                    ApplyColor(material, "_BaseColor", color, applied, skipped);
                 }
-                else if (mat.HasProperty("_Color"))
+                else if (material.HasProperty("_Color"))
                 {
-                    mat.SetColor("_Color", color);
+                    ApplyColor(material, "_Color", color, applied, skipped);
+                }
+                else
+                {
+                    skipped.Add("color");
                 }
             }
 
-            if (parameters.ContainsKey("floatProperties") && parameters["floatProperties"] is IDictionary floatDict)
+            if (parameters.ContainsKey("floatProperties") && parameters["floatProperties"] is IDictionary floatProperties)
             {
-                foreach (DictionaryEntry entry in floatDict)
+                foreach (DictionaryEntry entry in floatProperties)
                 {
-                    var propName = Convert.ToString(entry.Key);
-                    var val = Convert.ToSingle(entry.Value);
-                    if (mat.HasProperty(propName))
+                    var propertyName = Convert.ToString(entry.Key);
+                    if (material.HasProperty(propertyName))
                     {
-                        mat.SetFloat(propName, val);
+                        material.SetFloat(propertyName, Convert.ToSingle(entry.Value));
+                        applied.Add(propertyName);
+                    }
+                    else
+                    {
+                        skipped.Add(propertyName);
                     }
                 }
             }
@@ -87,46 +103,89 @@ namespace UnityMcp.Commands
             var textureAssetPath = ParamUtil.Get<string>(parameters, "textureAssetPath", null);
             if (!string.IsNullOrEmpty(textureAssetPath))
             {
-                var tex = AssetDatabase.LoadAssetAtPath<Texture>(textureAssetPath);
-                if (tex == null)
+                textureAssetPath = AssetPathUtil.RequireAssetPath(textureAssetPath);
+                var texture = AssetDatabase.LoadAssetAtPath<Texture>(textureAssetPath);
+                if (texture == null)
                 {
-                    throw new KeyNotFoundException("Texture asset not found: " + textureAssetPath);
+                    throw new McpCommandException("ASSET_NOT_FOUND", "Texture asset not found: " + textureAssetPath, null);
                 }
 
-                var texProp = ParamUtil.Get<string>(parameters, "textureProperty", null);
-                if (!string.IsNullOrEmpty(texProp) && mat.HasProperty(texProp))
+                var textureProperty = ParamUtil.Get<string>(parameters, "textureProperty", null);
+                if (!string.IsNullOrEmpty(textureProperty))
                 {
-                    mat.SetTexture(texProp, tex);
+                    ApplyTexture(material, textureProperty, texture, applied, skipped);
                 }
-                else if (mat.HasProperty("_BaseMap"))
+                else if (material.HasProperty("_BaseMap"))
                 {
-                    mat.SetTexture("_BaseMap", tex);
+                    ApplyTexture(material, "_BaseMap", texture, applied, skipped);
                 }
-                else if (mat.HasProperty("_MainTex"))
+                else if (material.HasProperty("_MainTex"))
                 {
-                    mat.SetTexture("_MainTex", tex);
+                    ApplyTexture(material, "_MainTex", texture, applied, skipped);
+                }
+                else
+                {
+                    skipped.Add("texture");
                 }
             }
 
-            EditorUtility.SetDirty(mat);
+            EditorUtility.SetDirty(material);
+            if (!string.IsNullOrEmpty(assetPath))
+            {
+                AssetDatabase.SaveAssets();
+            }
 
             return new
             {
-                materialName = mat.name,
-                shaderName = mat.shader != null ? mat.shader.name : null,
-                applied = true
+                materialName = material.name,
+                shaderName = material.shader != null ? material.shader.name : null,
+                assetPath = string.IsNullOrEmpty(assetPath) ? AssetDatabase.GetAssetPath(material) : assetPath,
+                applied = applied.Count > 0,
+                sharedMaterial = fromGameObject,
+                appliedProperties = applied.ToArray(),
+                skippedProperties = skipped.ToArray(),
+                warning = fromGameObject ? "Renderer materials are edited through sharedMaterials; other renderers using the same material are affected." : null
             };
+        }
+
+        private static void ApplyColor(Material material, string propertyName, Color color, List<string> applied, List<string> skipped)
+        {
+            if (material.HasProperty(propertyName))
+            {
+                material.SetColor(propertyName, color);
+                applied.Add(propertyName);
+            }
+            else
+            {
+                skipped.Add(propertyName);
+            }
+        }
+
+        private static void ApplyTexture(Material material, string propertyName, Texture texture, List<string> applied, List<string> skipped)
+        {
+            if (material.HasProperty(propertyName))
+            {
+                material.SetTexture(propertyName, texture);
+                applied.Add(propertyName);
+            }
+            else
+            {
+                skipped.Add(propertyName);
+            }
         }
 
         private static Color ReadColor(object value)
         {
-            var dict = value as IDictionary;
-            if (dict == null) return Color.white;
+            var dictionary = value as IDictionary;
+            if (dictionary == null)
+            {
+                return Color.white;
+            }
 
-            float r = dict.Contains("r") ? Convert.ToSingle(dict["r"]) : 1f;
-            float g = dict.Contains("g") ? Convert.ToSingle(dict["g"]) : 1f;
-            float b = dict.Contains("b") ? Convert.ToSingle(dict["b"]) : 1f;
-            float a = dict.Contains("a") ? Convert.ToSingle(dict["a"]) : 1f;
+            var r = dictionary.Contains("r") ? Convert.ToSingle(dictionary["r"]) : 1f;
+            var g = dictionary.Contains("g") ? Convert.ToSingle(dictionary["g"]) : 1f;
+            var b = dictionary.Contains("b") ? Convert.ToSingle(dictionary["b"]) : 1f;
+            var a = dictionary.Contains("a") ? Convert.ToSingle(dictionary["a"]) : 1f;
             return new Color(r, g, b, a);
         }
     }

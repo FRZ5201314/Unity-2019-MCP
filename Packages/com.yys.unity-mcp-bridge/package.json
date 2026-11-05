@@ -1,6 +1,6 @@
 {
   "name": "com.yys.unity-mcp-bridge",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "displayName": "Unity MCP Bridge",
   "description": "Unity 2019.4 LTS and newer compatible Editor bridge for Unity MCP.",
   "unity": "2019.4",

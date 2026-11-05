@@ -64,7 +64,7 @@ namespace UnityMcp.Commands
             var component = FindComponent(go, typeName);
             if (component == null)
             {
-                throw new KeyNotFoundException("Component not found: " + typeName);
+                throw new McpNotFoundException("COMPONENT_NOT_FOUND", "Component not found: " + typeName, null);
             }
 
             Undo.DestroyObjectImmediate(component);
@@ -79,7 +79,7 @@ namespace UnityMcp.Commands
             var component = FindComponent(go, typeName);
             if (component == null)
             {
-                throw new KeyNotFoundException("Component not found: " + typeName);
+                throw new McpNotFoundException("COMPONENT_NOT_FOUND", "Component not found: " + typeName, null);
             }
 
             var type = component.GetType();
@@ -100,7 +100,10 @@ namespace UnityMcp.Commands
             var property = serializedObject.FindProperty(propertyPath);
             if (property == null)
             {
-                throw new McpCommandException("PROPERTY_NOT_FOUND", "SerializedProperty not found: " + propertyPath, null);
+                throw new McpCommandException(
+                    "PROPERTY_NOT_FOUND",
+                    "SerializedProperty not found: " + propertyPath,
+                    new { propertyPath = propertyPath, availableProperties = GetVisiblePropertyPaths(serializedObject) });
             }
 
             return ToPropertyDto(property);
@@ -114,7 +117,10 @@ namespace UnityMcp.Commands
             var property = serializedObject.FindProperty(propertyPath);
             if (property == null)
             {
-                throw new McpCommandException("PROPERTY_NOT_FOUND", "SerializedProperty not found: " + propertyPath, null);
+                throw new McpCommandException(
+                    "PROPERTY_NOT_FOUND",
+                    "SerializedProperty not found: " + propertyPath,
+                    new { propertyPath = propertyPath, availableProperties = GetVisiblePropertyPaths(serializedObject) });
             }
 
             serializedObject.Update();
@@ -133,14 +139,7 @@ namespace UnityMcp.Commands
 
         private static GameObject FindRequiredGameObject(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
-
-            return go;
+            return GameObjectPathUtil.ResolveRequired(parameters);
         }
 
         private static Component FindRequiredComponent(Dictionary<string, object> parameters)
@@ -150,7 +149,7 @@ namespace UnityMcp.Commands
             var component = FindComponent(go, typeName);
             if (component == null)
             {
-                throw new KeyNotFoundException("Component not found: " + typeName);
+                throw new McpNotFoundException("COMPONENT_NOT_FOUND", "Component not found: " + typeName, null);
             }
 
             return component;
@@ -165,14 +164,36 @@ namespace UnityMcp.Commands
                     continue;
                 }
 
+                // 兼容 TypeResolver 返回的 "Namespace.Type, Assembly" 形式，同时保留短名称匹配。
+                var requested = typeName;
+                var commaIndex = requested.IndexOf(',');
+                if (commaIndex > 0)
+                {
+                    requested = requested.Substring(0, commaIndex).Trim();
+                }
+
                 var type = component.GetType();
-                if (type.Name == typeName || type.FullName == typeName)
+                if (type.Name == requested || type.FullName == requested)
                 {
                     return component;
                 }
             }
 
             return null;
+        }
+
+        private static string[] GetVisiblePropertyPaths(SerializedObject serializedObject, int maxCount = 200)
+        {
+            var paths = new List<string>();
+            var iterator = serializedObject.GetIterator();
+            var enterChildren = true;
+            while (iterator.NextVisible(enterChildren) && paths.Count < maxCount)
+            {
+                paths.Add(iterator.propertyPath);
+                enterChildren = false;
+            }
+
+            return paths.ToArray();
         }
 
         private static object ToPropertyDto(SerializedProperty property)
@@ -207,7 +228,10 @@ namespace UnityMcp.Commands
                 case SerializedPropertyType.ObjectReference:
                     return property.objectReferenceValue == null ? null : new { name = property.objectReferenceValue.name, typeName = property.objectReferenceValue.GetType().Name };
                 case SerializedPropertyType.Enum:
-                    return new { index = property.enumValueIndex, name = property.enumDisplayNames[property.enumValueIndex] };
+                    var enumIndex = property.enumValueIndex;
+                    var enumNames = property.enumDisplayNames;
+                    var enumName = enumIndex >= 0 && enumIndex < enumNames.Length ? enumNames[enumIndex] : null;
+                    return new { index = enumIndex, name = enumName, intValue = property.intValue };
                 case SerializedPropertyType.Vector2:
                     return new { x = property.vector2Value.x, y = property.vector2Value.y };
                 case SerializedPropertyType.Vector3:

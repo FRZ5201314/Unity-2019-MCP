@@ -1,4 +1,9 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import { BridgeError } from "../errors.js";
+
+/** Bridge 与 Server 之间当前支持的协议版本，用于后续兼容性检查。 */
+export const SUPPORTED_PROTOCOL_VERSION = 1;
 
 export interface BridgeHealth {
   ok: boolean;
@@ -8,6 +13,9 @@ export interface BridgeHealth {
   projectPath?: string;
   productName?: string;
   instanceId?: string;
+  protocolVersion?: number;
+  bridgeVersion?: string;
+  authRequired?: boolean;
   config?: unknown;
 }
 
@@ -17,6 +25,10 @@ export interface BridgeEntry {
   productName: string | null;
   instanceId: string | null;
   unityVersion: string | null;
+  protocolVersion: number | null;
+  bridgeVersion: string | null;
+  authRequired: boolean;
+  authToken: string | null;
   rawHealth: BridgeHealth;
 }
 
@@ -33,7 +45,6 @@ export interface RegistryOptions {
   bridgeUrlExplicit: boolean;
   projectPath: string | null;
   projectName: string | null;
-  cwd: string;
   cwdProjectPath: string | null;
 }
 
@@ -65,6 +76,9 @@ export class BridgeRegistry {
     if (this.options.bridgeUrlExplicit) {
       const url = stripTrailingSlash(this.options.bridgeUrl);
       const entry = await this.probeOne(url);
+      if (entry && isUnsupportedProtocol(entry)) {
+        throw this.protocolUnsupported([entry]);
+      }
       return {
         url,
         reason: "UNITY_MCP_BRIDGE_URL is set explicitly.",
@@ -72,7 +86,7 @@ export class BridgeRegistry {
       };
     }
 
-    const entries = await this.list(force);
+    const entries = this.filterSupported(await this.list(force));
     if (entries.length === 0) {
       throw new BridgeError(
         "BRIDGE_UNAVAILABLE",
@@ -146,16 +160,39 @@ export class BridgeRegistry {
       );
     }
 
+    if (isUnsupportedProtocol(match)) {
+      throw this.protocolUnsupported([match]);
+    }
+
     return { url: match.url, reason: "Selected via unity_bridge_select.", entry: match };
   }
 
   public async probeOne(url: string): Promise<BridgeEntry | null> {
     try {
       const health = await fetchHealth(url, this.options.probeTimeoutMs);
-      return entryFromHealth(url, health);
+      const entry = entryFromHealth(url, health);
+      // 新版本 Bridge 会把随机 token 写入目标工程的 Library 目录，供本机 MCP Server 读取。
+      entry.authToken = await readAuthToken(health);
+      return entry;
     } catch {
       return null;
     }
+  }
+
+  private filterSupported(entries: BridgeEntry[]): BridgeEntry[] {
+    const supported = entries.filter(entry => !isUnsupportedProtocol(entry));
+    if (supported.length === 0 && entries.length > 0) {
+      throw this.protocolUnsupported(entries);
+    }
+    return supported;
+  }
+
+  private protocolUnsupported(entries: BridgeEntry[]): BridgeError {
+    return new BridgeError(
+      "PROTOCOL_UNSUPPORTED",
+      `Unity bridge protocol is newer than this MCP server supports (supported: ${SUPPORTED_PROTOCOL_VERSION}). Candidates: ${describeEntries(entries)}`,
+      { supportedProtocolVersion: SUPPORTED_PROTOCOL_VERSION, candidates: entries.map(toCandidateDto) },
+    );
   }
 
   private async discover(): Promise<BridgeEntry[]> {
@@ -193,9 +230,35 @@ async function fetchHealth(url: string, timeoutMs: number): Promise<BridgeHealth
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    return (await response.json()) as BridgeHealth;
+    const payload = (await response.json()) as unknown;
+    if (!isBridgeHealth(payload)) {
+      throw new Error("Response is not a Unity MCP bridge health payload.");
+    }
+    return payload;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+function isBridgeHealth(value: unknown): value is BridgeHealth {
+  if (value === null || typeof value !== "object") {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return candidate.ok === true && candidate.service === "Unity MCP";
+}
+
+async function readAuthToken(health: BridgeHealth): Promise<string | null> {
+  if (health.authRequired !== true || typeof health.projectPath !== "string" || health.projectPath.length === 0) {
+    return null;
+  }
+
+  const tokenPath = path.join(health.projectPath, "Library", "UnityMcp", "bridge.token");
+  try {
+    const token = (await fs.readFile(tokenPath, "utf8")).trim();
+    return token.length > 0 ? token : null;
+  } catch {
+    return null;
   }
 }
 
@@ -206,12 +269,20 @@ function entryFromHealth(url: string, health: BridgeHealth): BridgeEntry {
     productName: typeof health.productName === "string" ? health.productName : null,
     instanceId: typeof health.instanceId === "string" ? health.instanceId : null,
     unityVersion: typeof health.unityVersion === "string" ? health.unityVersion : null,
+    protocolVersion: typeof health.protocolVersion === "number" && Number.isFinite(health.protocolVersion) ? health.protocolVersion : null,
+    bridgeVersion: typeof health.bridgeVersion === "string" ? health.bridgeVersion : null,
+    authRequired: health.authRequired === true,
+    authToken: null,
     rawHealth: health,
   };
 }
 
+function isUnsupportedProtocol(entry: BridgeEntry): boolean {
+  return entry.protocolVersion !== null && entry.protocolVersion > SUPPORTED_PROTOCOL_VERSION;
+}
+
 function stripTrailingSlash(url: string): string {
-  return url.replace(/\/$/, "");
+  return url.replace(/\/+$/, "");
 }
 
 function normalizePath(value: string): string {
@@ -232,5 +303,8 @@ export function toCandidateDto(entry: BridgeEntry): Record<string, unknown> {
     productName: entry.productName,
     instanceId: entry.instanceId,
     unityVersion: entry.unityVersion,
+    protocolVersion: entry.protocolVersion,
+    bridgeVersion: entry.bridgeVersion,
+    authRequired: entry.authRequired,
   };
 }

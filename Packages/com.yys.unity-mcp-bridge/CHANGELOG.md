@@ -1,5 +1,56 @@
 # 更新日志
 
+## 0.8.0
+
+### 安全
+
+- Bridge 默认要求本地认证 token：启动时生成 `Library/UnityMcp/bridge.token`，MCP Server 自动读取并通过 `X-Unity-Mcp-Token` 请求头携带。
+- 认证开关使用主线程缓存快照，避免 HTTP 线程读取 `EditorPrefs` 抛异常。
+- `/command` 拒绝带 `Origin` 的跨域请求，只接受 `application/json`，并校验 `Host` 必须是 loopback，防止浏览器 CSRF 和 DNS rebinding。
+- 新增 `Allow Asset Write` 权限开关，覆盖 `prefab.create`、`prefab.apply`、`material.setProperty`、`scene.saveAs`、`asset.createFolder`。
+- 新增统一的 `AssetPathUtil` 路径校验，拒绝 `..`、绝对路径和越出 `Assets/` 的路径，修复 `script.create` 等命令的路径穿越风险。
+- 请求体增加 10 MB 上限，并对 `/command` 增加 200 次/秒的简单限流。
+- 对象/组件不存在改为显式 `McpNotFoundException`，返回稳定的 `OBJECT_NOT_FOUND` / `COMPONENT_NOT_FOUND`。
+
+### 稳定性
+
+- AssetImportWorker 进程不再启动 Bridge，避免每个 Unity 工程占用 8765-8775 中的多个端口。
+- `/health` 改为主线程缓存快照，健康检查不再与长命令争抢主线程。
+- `script.attach` 编译等待默认上限调整为 20 秒，并容忍主线程繁忙时的状态查询超时。
+- 写命令超时/连接失败不再自动重试，避免重复执行；只读命令仍保留一次重连重试。
+- `script.create` 内容一致时支持幂等重试，避免域重载后误报“脚本已存在”。
+- Bridge 日志写入 PID，便于多进程场景排查。
+- 修复 `recentErrors` 时区比较错误，以及 JSON 序列化未转义控制字符的问题。
+- 修复 Bridge 在关闭阶段将 `ThreadAbortException` 误记为 ERROR 的问题。
+
+### 功能
+
+- 所有基于对象的命令支持 `instanceId` 寻址；路径查找支持未激活对象。
+- `hierarchy.list` 支持 `rootInstanceId`、`maxDepth`、`limit`，并返回 `truncated`。
+- `asset.find` 支持 `offset`、`limit`，返回 `totalCount` / `truncated`。
+- `scene.new` / `scene.open` 增加 `discardUnsaved` 保护；`scene.save` 对未保存场景直接报错，避免弹出保存对话框阻塞主线程。
+- `scene.saveAs` / `prefab.create` 增加 `overwrite` 参数，默认不覆盖已有资源。
+- `gameObject.create` 对非法 `primitiveType` 返回 `INVALID_PARAMS`，不再静默创建空对象。
+- `component.getProperty` 失败时返回可用属性路径列表；枚举读取增加越界保护。
+- `ui.create` 仅在 Button 时创建 EventSystem，优先适配新输入系统，并在 TextMeshPro 缺少默认字体时回退到 UGUI Text。
+- `material.setProperty` 返回已应用/跳过的属性，并提示共享材质影响范围。
+- `physics.bounds` 同时合并 Renderer 与 Collider 包围盒，支持 `includeInactive`。
+- `viewport.screenshot` 在 Play Mode 下优先使用 `ScreenCapture` 以包含 Overlay UI，并返回 `captureMode` / `includesOverlayUI`；`includeBase64=true` 时 MCP Server 返回 image content。
+- `/health` 增加 `protocolVersion`、`bridgeVersion`、`authRequired`、`pid` 字段，MCP Server 会拒绝协议版本过新的 Bridge。
+
+### 工程
+
+- MCP Server 版本号改为从 `package.json` 读取。
+- 修复 Node.js 18 下全局 `crypto` 不可用的问题，改用 `node:crypto`。
+- 新增 Node 单元测试（`npm test`）和 GitHub Actions CI（Node 18/20/22）。
+- 新增 Unity EditMode 测试（`Tests/Editor`），覆盖路径校验和未激活对象查找。
+
+### 升级注意
+
+- 新 Bridge 默认要求 token，请同时更新 MCP Server；如果暂时只能使用旧版 Server，可在 `Tools > Unity MCP` 中关闭 `Require Auth Token`。
+- `scene.new` / `scene.open` 遇到 dirty 场景时会拒绝执行，请先保存或显式传入 `discardUnsaved: true`。
+- `scene.saveAs` / `prefab.create` 默认不覆盖已有资源，需要时传入 `overwrite: true`。
+
 ## 0.7.1
 
 - 视口截图自动轮换与空间清理：在 `Tools > Unity MCP` 窗口中新增“截图管理 (Screenshot Settings)”配置面板。
@@ -10,12 +61,13 @@
 
 - 新增控制台日志获取与清理 (`console.getLogs`, `console.clear`)。
 - 新增视口多目标截图 (`viewport.screenshot`)。
-- 新增编辑器运行态控制 (`editorMode.control`)。
+- 新增编辑器运行态控制 (`editor.playMode`)。
 - 新增 UGUI / TextMeshPro 原型一键创建 (`ui.create`)。
-- 新增空间复合包围盒获取与物理射线检测 (`bounds.get`, `physics.raycast`)。
+- 新增空间复合包围盒获取与物理射线检测 (`physics.bounds`, `physics.raycast`)。
 - 新增材质属性直接修改 (`material.setProperty`)。
 - `gameObject.create` 原生支持基础几何体类型创建（`primitiveType`）。
 
+## 0.6.2
 
 - MCP Server npm 包改为 `@luoluo123/unity-mcp-server`，匹配当前 npm 发布账号。
 - 文档中的 UPM Git 安装版本更新为 `v0.6.2`。

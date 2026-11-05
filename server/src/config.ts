@@ -14,7 +14,8 @@ export function loadConfig(): ServerConfig {
   return {
     bridgeUrl: process.env.UNITY_MCP_BRIDGE_URL ?? "http://127.0.0.1:8765",
     bridgeUrlExplicit: typeof process.env.UNITY_MCP_BRIDGE_URL === "string" && process.env.UNITY_MCP_BRIDGE_URL.length > 0,
-    timeoutMs: numberFromEnv("UNITY_MCP_TIMEOUT_MS", 30_000),
+    // 客户端超时要大于 Bridge 的等待上限（编译等待 + 主线程执行），避免提前中断后重复执行写命令。
+    timeoutMs: numberFromEnv("UNITY_MCP_TIMEOUT_MS", 60_000),
     autoDetect: boolFromEnv("UNITY_MCP_AUTO_DETECT", true),
     detectHost: process.env.UNITY_MCP_DETECT_HOST ?? "127.0.0.1",
     detectPortStart: numberFromEnv("UNITY_MCP_DETECT_PORT_START", 8765),

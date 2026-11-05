@@ -9,24 +9,13 @@ namespace UnityMcp.Commands
     {
         public static object Get(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
-
+            var go = GameObjectPathUtil.ResolveRequired(parameters);
             return DtoUtil.ToTransformDto(go.transform);
         }
 
         public static object Set(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
+            var go = GameObjectPathUtil.ResolveRequired(parameters);
 
             Undo.RecordObject(go.transform, "MCP Set Transform");
             go.transform.position = DtoUtil.ToVector3(ParamUtil.Vector3(parameters, "position"), go.transform.position);

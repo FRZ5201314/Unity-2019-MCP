@@ -1,6 +1,6 @@
 {
   "name": "@luoluo123/unity-mcp-server",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "MCP stdio server for Unity Editor MCP Bridge.",
   "type": "module",
   "bin": {
@@ -36,6 +36,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test",
     "prepack": "npm run build"
   },
   "dependencies": {

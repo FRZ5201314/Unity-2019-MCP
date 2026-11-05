@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using UnityMcp.Models;
 using UnityMcp.Utils;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -11,13 +13,18 @@ namespace UnityMcp.Commands
         public static object Create(Dictionary<string, object> parameters)
         {
             var name = ParamUtil.Get<string>(parameters, "name", null);
-            var parentPath = ParamUtil.Get<string>(parameters, "parentPath", null);
             var primitiveTypeStr = ParamUtil.Get<string>(parameters, "primitiveType", null);
 
             GameObject go;
-            if (!string.IsNullOrEmpty(primitiveTypeStr) && System.Enum.TryParse<PrimitiveType>(primitiveTypeStr, true, out var primType))
+            if (!string.IsNullOrEmpty(primitiveTypeStr))
             {
-                go = GameObject.CreatePrimitive(primType);
+                PrimitiveType primitiveType;
+                if (!Enum.TryParse(primitiveTypeStr, true, out primitiveType) || !Enum.IsDefined(typeof(PrimitiveType), primitiveType))
+                {
+                    throw new ArgumentException("Invalid primitiveType: " + primitiveTypeStr + ". Expected Cube, Sphere, Capsule, Cylinder, Plane, Quad.");
+                }
+
+                go = GameObject.CreatePrimitive(primitiveType);
                 if (!string.IsNullOrEmpty(name))
                 {
                     go.name = name;
@@ -30,13 +37,18 @@ namespace UnityMcp.Commands
 
             Undo.RegisterCreatedObjectUndo(go, "MCP Create GameObject");
 
-            if (!string.IsNullOrEmpty(parentPath))
+            var parentPath = ParamUtil.Get<string>(parameters, "parentPath", null);
+            var parentInstanceId = ParamUtil.Get(parameters, "parentInstanceId", 0);
+            if (!string.IsNullOrEmpty(parentPath) || parentInstanceId != 0)
             {
-                var parent = GameObjectPathUtil.Find(parentPath);
+                var parent = GameObjectPathUtil.ResolveOptional(parameters, "parentPath", "parentInstanceId");
                 if (parent == null)
                 {
-                    Object.DestroyImmediate(go);
-                    throw new KeyNotFoundException("Parent GameObject not found: " + parentPath);
+                    UnityEngine.Object.DestroyImmediate(go);
+                    throw new McpNotFoundException(
+                        "OBJECT_NOT_FOUND",
+                        "Parent GameObject not found: " + (string.IsNullOrEmpty(parentPath) ? "instanceId=" + parentInstanceId : parentPath),
+                        null);
                 }
 
                 go.transform.SetParent(parent.transform);
@@ -49,13 +61,7 @@ namespace UnityMcp.Commands
 
         public static object Delete(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
-
+            var go = GameObjectPathUtil.ResolveRequired(parameters);
             var dto = DtoUtil.ToGameObjectDto(go);
             Undo.DestroyObjectImmediate(go);
             return new { deleted = true, gameObject = dto };
@@ -63,13 +69,8 @@ namespace UnityMcp.Commands
 
         public static object Rename(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
+            var go = GameObjectPathUtil.ResolveRequired(parameters);
             var name = ParamUtil.RequiredString(parameters, "name");
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
 
             Undo.RecordObject(go, "MCP Rename GameObject");
             go.name = name;
@@ -80,14 +81,7 @@ namespace UnityMcp.Commands
 
         public static object Find(Dictionary<string, object> parameters)
         {
-            var path = ParamUtil.RequiredString(parameters, "path");
-            var go = GameObjectPathUtil.Find(path);
-            if (go == null)
-            {
-                throw new KeyNotFoundException("GameObject not found: " + path);
-            }
-
-            return DtoUtil.ToGameObjectDto(go);
+            return DtoUtil.ToGameObjectDto(GameObjectPathUtil.ResolveRequired(parameters));
         }
     }
 }

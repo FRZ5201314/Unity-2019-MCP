@@ -13,6 +13,7 @@ namespace UnityMcp.Utils
             public ManualResetEvent Done;
             public object Result;
             public Exception Exception;
+            public volatile bool Cancelled;
         }
 
         private static readonly Queue<WorkItem> Queue = new Queue<WorkItem>();
@@ -41,6 +42,8 @@ namespace UnityMcp.Utils
 
             if (!item.Done.WaitOne(timeoutMs))
             {
+                // 超时后标记取消，避免客户端已收到错误但写命令稍后仍被执行。
+                item.Cancelled = true;
                 throw new TimeoutException("Timed out waiting for Unity main thread.");
             }
 
@@ -72,7 +75,10 @@ namespace UnityMcp.Utils
 
                 try
                 {
-                    item.Result = item.Func();
+                    if (!item.Cancelled)
+                    {
+                        item.Result = item.Func();
+                    }
                 }
                 catch (Exception ex)
                 {
